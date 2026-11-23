@@ -12,12 +12,21 @@ from __future__ import annotations
 
 import asyncio
 import random
+import urllib.error
 from collections.abc import Callable
 
 from td import config, cost, store
 
 MAX_ATTEMPTS = 6
 MAX_OUT_TOKENS = 8000  # upstream monitor_judge.call
+# Bad key, no credit, forbidden: retrying cannot fix these, so the call stops at once. (Since
+# 2026-11-23: the uptake run retried an exhausted account's 402s for ten hours.)
+REFUSED_CODES = (401, 402, 403)
+
+
+class CallRefused(RuntimeError):
+    """The provider refused the call in a way a retry cannot fix. The message is only the HTTP
+    code, never the response body or headers, which may echo the key."""
 
 
 def call_with_reasoning(model: str, system: str | None, user: str, temp: float = 0):
@@ -53,7 +62,9 @@ async def budgeted_call(model: str, system: str | None, user: str, parse: Callab
 
     `parse` must return None for a reply it can't read; that is what triggers a retry. Upstream's
     monitor parser returns `(None, None)` instead, so wrap it with `td.judges.monitors.parser`.
-    On failure, `text` is the last reply received (None if every attempt raised), kept for debugging."""
+    On failure, `text` is the last reply received (None if every attempt raised), kept for debugging;
+    `error` names the last exception type and HTTP code, if any (e.g. "HTTPError 429").
+    Raises `CallRefused` at once, without retrying, on HTTP 401, 402 or 403."""
     from scripts import monitor_judge
 
     call = call_with_reasoning if reasoning else monitor_judge.call   # looked up per call, so tests can replace either
@@ -67,7 +78,12 @@ async def budgeted_call(model: str, system: str | None, user: str, parse: Callab
             try:
                 text, ms, (itok, otok) = await asyncio.to_thread(call, model, system, user, 0 if attempt == 0 else 0.7)
             except Exception as e:  # noqa: BLE001 — network / rate limit: back off and retry
-                last_err = f"{type(e).__name__}"  # never include the message: it may echo headers
+                code = e.code if isinstance(e, urllib.error.HTTPError) else None
+                if code in REFUSED_CODES:
+                    r.release(f"refused: HTTP {code}")
+                    raise CallRefused(f"HTTP {code} from the provider") from None
+                # never include the message or body: they may echo headers
+                last_err = f"{type(e).__name__} {code}" if code is not None else type(e).__name__
                 r.release("call failed")  # assume unbilled; reconcile against OpenRouter billing
                 await asyncio.sleep(2 ** min(attempt, 4) * 5 + random.random() * 5)
                 continue
