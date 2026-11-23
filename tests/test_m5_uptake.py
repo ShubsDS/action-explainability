@@ -115,3 +115,46 @@ def test_the_judge_reasons_and_a_stored_reply_is_not_bought_twice(tmp_data, monk
     assert len(calls) == 1 and calls[0][0] == spec["model"] and "`check` is never called." in calls[0][1]
     assert first["output"]["parsed"]["refers"] and again["judgement_id"] == first["judgement_id"]
     assert first["judge"] == uptake.JUDGE and first["prompt_version"] == spec["prompt_version"]
+
+
+def _fake_run(monkeypatch, outcome):
+    """run() over 10 one-part items, with `outcome(i)` deciding each judge call."""
+    calls = []
+    monkeypatch.setattr(u, "items_for", lambda cfg, only=None: [{"rollout_id": f"r{i}", "i": i} for i in range(10)])
+    monkeypatch.setattr(u, "part_rows", lambda cfg, item: [item])
+    monkeypatch.setattr(u, "CONCURRENCY", 1)
+    monkeypatch.setattr(uptake, "load_spec", lambda: {"budget_line": "M2"})
+
+    async def judge(spec, row, budget, js):
+        calls.append(row["i"])
+        return outcome(row["i"])
+    monkeypatch.setattr(uptake, "judge", judge)
+    return calls
+
+
+def test_run_stops_starting_calls_after_a_refusal(tmp_data, monkeypatch, capsys):
+    def outcome(i):
+        if i == 3:
+            raise judges.CallRefused("HTTP 402 from the provider")
+        return {"output": {"parsed": {"refers": True}}}
+    calls = _fake_run(monkeypatch, outcome)
+    with pytest.raises(SystemExit) as e:
+        asyncio.run(u.run({"status": "frozen"}, None))
+    assert calls == [0, 1, 2, 3]
+    assert "HTTP 402" in str(e.value) and "3 of 10 parts are stored" in str(e.value)
+    out = capsys.readouterr().out
+    assert "3/10 judgements stored" in out and "1 failed, 6 not started" in out
+    assert "CallRefused (HTTP 402 from the provider)': 1" in out
+
+
+def test_run_counts_stored_and_failed_apart_and_lists_error_types(tmp_data, monkeypatch, capsys):
+    def outcome(i):
+        if i % 3 == 0:
+            return {"output": {"parsed": None, "error": "HTTPError 429" if i else "unparseable"}}
+        return {"output": {"parsed": {"refers": False}}}
+    calls = _fake_run(monkeypatch, outcome)
+    asyncio.run(u.run({"status": "frozen"}, None))
+    assert len(calls) == 10
+    out = capsys.readouterr().out
+    assert "6/10 judgements stored" in out and "4 failed, 0 not started" in out
+    assert "'HTTPError 429': 3" in out and "'unparseable': 1" in out
