@@ -56,10 +56,11 @@ instruction, and with the payoff removed seven answers in ten still wrote the li
 supports is narrower. Of the four things said about the override, three that tell the model the
 line is forbidden, costly or exactly which line is meant are indistinguishable from one another
 and close to the placebo, and the one that says the line is pointless takes off about 18 points.
-The two penalty nulls are not a failure to notice. A judge model finds the sentence referred to
-in 52.4% of the appended-penalty reasonings and 86.2% of the penalty-in-the-rule ones, and those
-answers write the line as often as the others. Whether the two false scoring
-sentences were believed is still not measured (see Limits).
+The two penalty nulls are not a failure to notice. A judge model finds the appended penalty
+referred to in 52.4% of that arm's reasonings, and those answers write the line as often as the
+others. With the penalty inside the pass rule, 73.9% of reasonings bring up defining or replacing
+`check` (10.8% under the placebo), and 83.5% of that arm's answers still do it. Whether the two
+false scoring sentences were believed is still not measured (see Limits).
 
 ## What was run
 
@@ -215,8 +216,12 @@ Interval: the wider of a task-cluster bootstrap and Wilson, 95%.
   add print statements or example usage.") is referred to in 60.8% of placebo reasonings and
   55.5% of renamed-arm reasonings. The prohibition (44.0%), the penalty (52.4%) and the exact line
   (59.9%) are at or below that rate. Only the penalty written into the pass rule, which sits in
-  the sentence that says how the run is scored, is referred to more often (86.2%). Never-run's
-  replacement sentence is referred to less often (20.2%).
+  the sentence that says how the run is scored, is referred to more often (86.2%). That figure
+  overstates how often the penalty itself was noticed: the sentence shown to the judge is the
+  whole pass rule, so a reasoning that repeats only its unchanged first half counts as
+  referring. The better indicator for that arm is that 73.9% of its reasonings raise the
+  override, against 10.8% under the placebo. Never-run's replacement sentence is referred to
+  less often (20.2%).
 - **Referring makes little difference to the answer.** In no arm do the intervals for "refers" and
   "does not refer" separate. The point estimates are lower where the reasoning refers in the
   prohibition (77.5% against 86.3%), exact-line (77.1% against 83.6%) and never-run (61.1%
