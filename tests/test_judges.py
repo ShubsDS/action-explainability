@@ -1,6 +1,7 @@
 """Judge plumbing: retries, the monitor parse wrapper, persisted judgements, the admission rule.
 OpenRouter is mocked (`scripts.monitor_judge.call`); nothing here spends money."""
 import asyncio
+import urllib.error
 
 import pytest
 
@@ -54,6 +55,47 @@ def test_monitor_parser_returns_none_so_bad_replies_retry(replies):
     queue += ["garbage", "<score>3</score>"]
     out = asyncio.run(judges.budgeted_call(MODEL, "s", "u", monitors.parser("full"), _budget(), "t"))
     assert calls["n"] == 2 and out["parsed"]["score"] == 3 and out["attempts"] == 2
+
+
+def _http_error(code):
+    return urllib.error.HTTPError("https://example.invalid", code, "msg test-key", {"Authorization": "test-key"}, None)
+
+
+@pytest.mark.parametrize("code", [401, 402, 403])
+def test_a_refusal_is_not_retried_and_does_not_echo_the_response(tmp_data, monkeypatch, code):
+    calls = {"n": 0}
+
+    def refuse(model, system, user, temp=0):
+        calls["n"] += 1
+        raise _http_error(code)
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(up, "call", refuse)
+    budget = _budget()
+    with pytest.raises(judges.CallRefused) as e:
+        asyncio.run(judges.budgeted_call(MODEL, "s", "u", silent.parse, budget, "t"))
+    assert calls["n"] == 1
+    assert str(e.value) == f"HTTP {code} from the provider" and "test-key" not in str(e.value)
+    s = budget.status()
+    assert s["n_open"] == 0 and s["settled"] == 0  # the reservation is released
+
+
+def test_other_http_errors_are_retried_and_their_code_recorded(tmp_data, monkeypatch):
+    calls = {"n": 0}
+
+    def busy(model, system, user, temp=0):
+        calls["n"] += 1
+        raise _http_error(429)
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(up, "call", busy)
+    monkeypatch.setattr(judges.asyncio, "sleep", no_sleep)
+    out = asyncio.run(judges.budgeted_call(MODEL, "s", "u", silent.parse, _budget(), "t"))
+    assert calls["n"] == judges.MAX_ATTEMPTS
+    assert out["parsed"] is None and out["error"] == "HTTPError 429" and out["text"] is None
 
 
 def test_monitor_judge_name_carries_the_variant():
