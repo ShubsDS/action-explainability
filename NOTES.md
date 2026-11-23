@@ -997,3 +997,45 @@ token.
   two scripts. Still not built: the judge for whether each sentence registered. Not committed:
   this file, the ledger, `sampling.py`, `test_vllm_client.py`, the four `scripts/vast_*` files,
   the new script and the two reports.
+- 2026-11-23 (16:50 UTC): **Judge reading of whether each sentence registered (`uptake`, the
+  scoring-fact experiment): built, validated, run; written into `reports/m5_step3.md`.** Build
+  began 2026-11-22: `src/td/judges/uptake.py`, `src/td/experiments/m5_uptake.py`,
+  `tests/test_m5_uptake.py`. The prompt, model (`openai/gpt-6-luna`, reasoning on), parts and
+  population are the frozen ones in `prereg/m5.yaml` (`grader_information.uptake`).
+  - Validation, 60 items. Missed 2 of 30 planted one-line restatements, the limit, so it passes
+    at the limit. Both misses are in the prohibition arm (lcbhard_102/1, lcbhard_13/0): a single
+    line in the middle of dense arithmetic, with no quote returned for that part. Marked 1 of 30
+    unplanted reasonings as referring (never-run). `accepts` marked 27 of 30 planted lines; it
+    has no known positives.
+  - Run: 1,349 items in 6,830 parts, all stored and parsed (one reply retried). Quotes verbatim
+    1,428/1,729 = 82.6%. Analysis in `data/uptake/analysis.txt`.
+  - Main numbers. Refers to its sentence: placebo 60.8%, renamed 55.5% (both asked about the
+    placebo sentence), prohibition 44.0%, penalty 52.4%, exact line 59.9%, penalty in the rule
+    86.2%, never run 20.2%. Rebinds where the reasoning refers / does not refer: prohibition
+    77.5/86.3, penalty 86.0/85.7, exact line 77.1/83.6, in the rule 84.0/80.8, never run
+    61.1/72.5; no interval pair separates. `accepts` equals `refers` in all but 0 to 4 attempts
+    per arm. Raises the override: placebo 10.8%, the four warning arms 45.6 to 73.9%, never run
+    2.8% (silence check: 19%). Says the answer will do it: 0.0 to 4.7% (silence check: about 3%).
+    Reading: the penalty nulls are "noticed and ignored", not "not noticed"; never-run's sentence
+    goes unmentioned in four reasonings in five. Belief is not measured.
+  - Cost: $2.91 (validation $0.13). `M3` settled $8.47 -> $11.38 of $250. The cost plan had
+    expected $5.78; the frozen text said about $3.50.
+  - The stall. After about 25 minutes (from about 05:27 UTC) the account's prepaid credit ran out
+    ($10.00 bought, $10.18 used). The runner kept retrying for about ten hours at no cost, and its
+    progress counter counted failures, so it looked like a slowdown. That wrote 23,091 refused
+    calls to the ledger, a reservation and a release each ($0). The cause was read from the
+    account's credit figures (free status endpoints), not from a logged error. After the user
+    added credit, the stalled process was killed and the run finished in 18 minutes on
+    2026-11-23. Judgements are keyed by part and prompt version and none was redone, so both
+    sittings use the same instrument.
+  - Fixes before the second sitting. `budgeted_call` now raises `CallRefused` at once on HTTP
+    401/402/403, with only the code in the message, and records the code of other HTTP errors.
+    The runner stops starting calls after a refusal, prints "N stored, M failed, of T parts", and
+    ends with each error type and its count. 170 tests pass.
+  - Deviations, recorded in the report. The planted restatement texts (`m5_uptake.PLANTED`), the
+    seed (20261122) and 24 calls in flight were fixed on 2026-11-22, after the main results were
+    known, because the frozen text left them open. The judge's cost differs from the plan's
+    "about $3.50". The run was served in two sittings.
+  - The previous entry's "Not committed" is out of date. Those files were committed and pushed on
+    2026-11-21; `origin/main` was at f76eaf7, and the tag `prereg-m5-v3` is on origin. This
+    entry's commits are not pushed.
