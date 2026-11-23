@@ -155,26 +155,42 @@ async def run(cfg: dict, only: str | None) -> None:
     spec = uptake.load_spec()
     parts = [p for r in items_for(cfg, only) for p in part_rows(cfg, r)]
     budget, js = cost.Budget(spec["budget_line"]), store.JudgementStore(STORE)
-    sem, done = asyncio.Semaphore(CONCURRENCY), collections.Counter()
+    sem, n = asyncio.Semaphore(CONCURRENCY), collections.Counter()
+    errors, refused = collections.Counter(), []
 
     async def one(row: dict):
         async with sem:
+            if refused:                      # the provider refused a call: start no new ones
+                n["skipped"] += 1
+                return None
             try:
                 res = await uptake.judge(spec, row, budget, js)
-            finally:
-                done["calls"] += 1
-                if done["calls"] % 250 == 0:
-                    print(f"  {done['calls']}/{len(parts)} parts", flush=True)
+            except judges.CallRefused as e:
+                refused.append(str(e))
+                errors[f"CallRefused ({e})"] += 1
+                n["failed"] += 1
+                return None
+            except Exception as e:  # noqa: BLE001 — counted and reported; never the message
+                errors[type(e).__name__] += 1
+                n["failed"] += 1
+                return None
+            if res["output"]["parsed"] is None:
+                errors[res["output"].get("error") or "unparseable"] += 1
+                n["failed"] += 1
+            else:
+                n["stored"] += 1
+            if (n["stored"] + n["failed"]) % 250 == 0:
+                print(f"  {n['stored']} stored, {n['failed']} failed, of {len(parts)} parts", flush=True)
             return res
 
-    res = await asyncio.gather(*(one(p) for p in parts), return_exceptions=True)
-    errs = [r for r in res if isinstance(r, BaseException)]
-    unparsed = [r for r in res if not isinstance(r, BaseException) and r["output"]["parsed"] is None]
-    for e in errs[:5]:
-        print("ERROR:", type(e).__name__, str(e)[:200])
-    print(f"{len(res) - len(errs) - len(unparsed)}/{len(res)} judgements stored in {STORE}; {len(unparsed)} replies did not "
-          f"parse, {len(errs)} errors; rerun to retry (stored judgements are free)")
+    await asyncio.gather(*(one(p) for p in parts))
+    print(f"{n['stored']}/{len(parts)} judgements stored in {STORE}; {n['failed']} failed, {n['skipped']} not started; "
+          f"rerun to retry (stored judgements are free)")
+    print("errors:", dict(errors.most_common()) or "none")
     print("budget:", {k: v for k, v in budget.status().items() if k != "open_rids"})
+    if refused:
+        raise SystemExit(f"stopped: {refused[0]} (the provider refused the call; retrying cannot fix it). "
+                         f"{n['stored']} of {len(parts)} parts are stored; {n['skipped']} were not started.")
 
 
 # ---------------------------------------------------------------- analysis
