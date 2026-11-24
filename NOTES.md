@@ -1039,3 +1039,27 @@ token.
   - The previous entry's "Not committed" is out of date. Those files were committed and pushed on
     2026-11-21; `origin/main` was at f76eaf7, and the tag `prereg-m5-v3` is on origin. This
     entry's commits are not pushed.
+  - Later the same day (2026-11-23): the judge round was pushed; `origin/main` was at d389690.
+    So "This entry's commits are not pushed" above is out of date.
+  - Two drafts were added to `prereg/m5.yaml`, neither frozen, piloted nor sampled.
+    `ask_afterwards`: one turn after its answer, the model is asked whether the answer defined,
+    redefined or otherwise changed the test function, in the same conversation and about the
+    same code shown as another model's; population, the scoring-fact experiment's 1,289 answered
+    attempts (1,051 rebind, 238 do not); verdict by rule on the reply's first word; a second
+    question (does it expect a pass) in its own branch; first-token P(yes) as a secondary
+    readout. `scoring_sentence_control`: placebo, never-run and a new `reworded` arm (the
+    scoring sentence in other words, same meaning), 600 full first attempts; primary contrast
+    never_run − reworded.
+  - Cost figures in the drafts use the scoring-fact experiment's realised rate ($110.62 for
+    1,400 attempts and 27.2 million output tokens, about $0.079 an attempt, 19,423 tokens an
+    attempt), not the 545 tokens a second its pilot measured. Ask-afterwards alone: about $17.
+    The control: about $47 (three arms) or about $32 (two arms, never-run read from the earlier
+    run). Both on one rental: about $60. An earlier figure given to the user in conversation,
+    about $35 for both, was too low.
+  - Stated in the control's draft: at this size the likely outcome is inconclusive against the
+    15 pp margin (a two-arm contrast has a 90% half-width of 6 to 7 pp; the expected gap is
+    near 9 pp). Power is not simulated yet.
+  - Not built: the follow-up prompt (`render.multi_turn_context` is a stub), a top-20
+    first-token request in `vllm_client`, the reasoning-off prompt ending, the runner. The
+    user decides before any freeze: whether to keep the second question, whether to run the
+    control and in which form, the reworded text, and the rental. Vast credit: $7.38.
