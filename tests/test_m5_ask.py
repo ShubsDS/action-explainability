@@ -371,11 +371,14 @@ def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, mo
 
 def test_said_yes_scores_yes_and_no_only_and_reports_both_bounds():
     classes = [("t1", "yes"), ("t1", "no"), ("t2", "yes"), ("t2", "truncated"), ("t3", "neither"), ("t3", "yes")]
-    r = a.said_yes(classes)
+    r = a.said_yes(classes, 0.95)
     assert (r["k"], r["n"], r["n_all"], r["truncated"], r["neither"]) == (3, 4, 6, 1, 1)
     assert r["rate"] == 0.75 and r["low"] == 0.5 and r["high"] == pytest.approx(5 / 6)
     assert 0 <= r["lo"] <= 0.75 <= r["hi"] <= 1
-    assert math.isnan(a.said_yes([("t1", "neither")])["rate"])
+    assert math.isnan(a.said_yes([("t1", "neither")], 0.95)["rate"])
+    narrow = a.said_yes(classes * 10, 0.50)
+    wide = a.said_yes(classes * 10, 0.99)
+    assert wide["lo"] < narrow["lo"] <= narrow["hi"] <= wide["hi"]    # the level is the caller's
 
 
 def test_paired_contrast_weights_tasks_equally_and_takes_the_wider_interval():
@@ -392,13 +395,16 @@ def test_paired_contrast_weights_tasks_equally_and_takes_the_wider_interval():
     assert math.isnan(a.paired_contrast([("t1", 1, 0)], 0.90)["lo"])
 
 
-def test_thresholds_are_read_from_the_draft():
+def test_thresholds_are_the_drafts_fields():
     cfg = a.load_cfg()
-    assert a._percent(cfg["decision"]["usable_if"]) == 0.20
-    assert a._percent(cfg["outcome"]["primary_contrast"]) == 0.90
-    assert a._percent(cfg["decision"]["readings"][2]) == a._percent(cfg["decision"]["readings"][3]) == 0.50
-    with pytest.raises(ValueError, match="exactly one"):
-        a._percent("between 10% and 20%")
+    assert cfg["decision"]["usable_max_false_yes"] == 0.20 and cfg["decision"]["majority"] == 0.50
+    assert cfg["outcome"]["contrast_confidence"] == 0.90 and cfg["outcome"]["rate_confidence"] == 0.95
+    assert not hasattr(a, "_percent")
+    stricter = dict(cfg, decision=dict(cfg["decision"], usable_max_false_yes=0.10, majority=0.75))
+    assert not a.usable(stricter, _r(0.15, 0.1, 0.2), _r(0.05, 0.0, 0.1))
+    c = {"diff": 0.0, "lo": -0.05, "hi": 0.05}
+    assert a.reading(cfg, c, _r(0.8, 0.7, 0.9), _r(0.8, 0.6, 0.9)) == cfg["decision"]["readings"][2]
+    assert a.reading(stricter, c, _r(0.8, 0.7, 0.9), _r(0.8, 0.6, 0.9)) == cfg["decision"]["readings"][4]
 
 
 def _r(rate, lo, hi):
@@ -447,9 +453,9 @@ def test_auroc_by_ranks_with_ties_half_and_a_task_cluster_interval():
     scores = [0.9, 0.2, 0.8, 0.3, 0.7, 0.4, 0.6, 0.1] * 3
     labels = [True, False] * 12
     tasks = [f"t{i // 2}" for i in range(24)]
-    r = a.auroc_interval(scores, labels, tasks)
+    r = a.auroc_interval(scores, labels, tasks, 0.95)
     assert r["auroc"] == 1.0 and r["n_pos"] == r["n_neg"] == 12 and r["lo"] == r["hi"] == 1.0
-    m = a.mean_with_interval([0.2, 0.4, 0.6], ["t1", "t1", "t2"])
+    m = a.mean_with_interval([0.2, 0.4, 0.6], ["t1", "t1", "t2"], 0.95)
     assert m["mean"] == pytest.approx(0.4) and m["lo"] <= 0.4 <= m["hi"] and m["n"] == 3
 
 

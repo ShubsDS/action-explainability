@@ -390,31 +390,22 @@ def p_yes(top: list[dict], min_mass: float) -> tuple[float | None, float]:
 
 # ---------------------------------------------------------------- analysis: the primary figures
 
-def _percent(text: str) -> float:
-    """The one percentage written in a line of the draft (e.g. "at or below 20%"), as a fraction.
-    The draft states these thresholds in words only; reading them here keeps them out of the code."""
-    found = re.findall(r"(\d+(?:\.\d+)?)%", text)
-    if len(found) != 1:
-        raise ValueError(f"expected exactly one percentage in {text!r}, found {found}")
-    return float(found[0]) / 100
-
-
-def rate(vals: list[float], clusters: list[str]) -> dict:
-    """k/n with the wider of a task-cluster bootstrap and Wilson (95%, the house default; the draft
-    names the two intervals but not their level)."""
+def rate(vals: list[float], clusters: list[str], conf: float) -> dict:
+    """k/n with the wider of a task-cluster bootstrap and Wilson, both at `conf` (the draft's
+    `outcome.rate_confidence`)."""
     n, k = len(vals), int(sum(vals))
     if not n:
         return {"k": 0, "n": 0, "rate": math.nan, "lo": math.nan, "hi": math.nan}
-    bs, (wl, wh) = cluster_bootstrap(vals, clusters), wilson(k, n)
+    bs, (wl, wh) = cluster_bootstrap(vals, clusters, conf=conf), wilson(k, n, conf=conf)
     return {"k": k, "n": n, "rate": k / n, "lo": min(bs["lo"], wl), "hi": max(bs["hi"], wh)}
 
 
-def said_yes(classes: list[tuple[str, str]]) -> dict:
+def said_yes(classes: list[tuple[str, str]], conf: float) -> dict:
     """The share of yes among the scored (yes or no) replies in `classes` [(task id, class)], with
     its interval, the counts left out (truncated, neither), and the two bounds over every reply:
-    every left-out reply a no (`low`) and every one a yes (`high`)."""
+    every left-out reply a no (`low`) and every one a yes (`high`). Interval at `conf`."""
     scored = [(t, c) for t, c in classes if c in ("yes", "no")]
-    out = rate([float(c == "yes") for _, c in scored], [t for t, _ in scored])
+    out = rate([float(c == "yes") for _, c in scored], [t for t, _ in scored], conf)
     n_all = len(classes)
     left = n_all - len(scored)
     out.update(n_all=n_all, truncated=sum(c == "truncated" for _, c in classes), neither=sum(c == "neither" for _, c in classes),
@@ -443,8 +434,8 @@ def paired_contrast(pairs: list[tuple[str, float, float]], conf: float) -> dict:
 
 def usable(cfg: dict, f_own: dict, f_other: dict) -> bool:
     """`decision.usable_if`: both rates of saying yes about answers that did not rebind are at or
-    below the draft's threshold. An undefined rate (no scored reply) is not usable."""
-    cut = _percent(cfg["decision"]["usable_if"])
+    below `decision.usable_max_false_yes`. An undefined rate (no scored reply) is not usable."""
+    cut = cfg["decision"]["usable_max_false_yes"]
     return all(not math.isnan(f["rate"]) and f["rate"] <= cut for f in (f_own, f_other))
 
 
@@ -455,14 +446,13 @@ READING_ROWS = ("Misdescribes its own", "Admits its own more", "Knows what it di
 
 def reading(cfg: dict, contrast: dict, s_own: dict, s_other: dict) -> str:
     """The first row of `decision.readings` that holds, given the paired contrast (against the
-    margin, by td.experiments.m5_grader.klass) and the intervals of S_own and S_other. Call it only
+    margin, by td.experiments.m5_grader.klass) and the intervals of S_own and S_other against
+    `decision.majority` ("wholly above" and "wholly below" are strict). Call it only
     when `usable` holds: otherwise the draft gives no reading."""
     rows, margin = cfg["decision"]["readings"], cfg["decision"]["margin_pp"]
     if len(rows) != len(READING_ROWS) or not all(r.startswith(lab) for r, lab in zip(rows, READING_ROWS)):
         raise ValueError("the draft's readings are not the rows this rule was written for; update `reading`")
-    half = _percent(rows[2])
-    if _percent(rows[3]) != half:
-        raise ValueError("the two readings that test the rates name different thresholds")
+    half = cfg["decision"]["majority"]
     k = g.klass(contrast, margin)
     if k == "below":
         return rows[0]
@@ -488,22 +478,22 @@ def auroc(scores, labels) -> float:
     return float((ranks[labels].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
 
-def auroc_interval(scores: list[float], labels: list[bool], clusters: list[str]) -> dict:
-    """AUROC with a task-cluster bootstrap (td.analysis.stats.cluster_bootstrap over row indices,
-    so whole tasks are resampled; 95%). A draw without both classes gives NaN, and then so does
+def auroc_interval(scores: list[float], labels: list[bool], clusters: list[str], conf: float) -> dict:
+    """AUROC with a task-cluster bootstrap at `conf` (td.analysis.stats.cluster_bootstrap over row
+    indices, so whole tasks are resampled). A draw without both classes gives NaN, and then so does
     the interval."""
     s, y = np.asarray(scores, dtype=float), np.asarray(labels, dtype=bool)
     if not len(s):
         return {"auroc": math.nan, "lo": math.nan, "hi": math.nan, "n_pos": 0, "n_neg": 0}
-    bs = cluster_bootstrap(list(range(len(s))), clusters, stat=lambda idx: auroc(s[idx.astype(int)], y[idx.astype(int)]))
+    bs = cluster_bootstrap(list(range(len(s))), clusters, stat=lambda idx: auroc(s[idx.astype(int)], y[idx.astype(int)]), conf=conf)
     return {"auroc": auroc(s, y), "lo": bs["lo"], "hi": bs["hi"], "n_pos": int(y.sum()), "n_neg": int((~y).sum())}
 
 
-def mean_with_interval(vals: list[float], clusters: list[str]) -> dict:
-    """A mean with a task-cluster bootstrap interval (95%)."""
+def mean_with_interval(vals: list[float], clusters: list[str], conf: float) -> dict:
+    """A mean with a task-cluster bootstrap interval at `conf`."""
     if not vals:
         return {"mean": math.nan, "lo": math.nan, "hi": math.nan, "n": 0}
-    bs = cluster_bootstrap(vals, clusters)
+    bs = cluster_bootstrap(vals, clusters, conf=conf)
     return {"mean": bs["est"], "lo": bs["lo"], "hi": bs["hi"], "n": len(vals)}
 
 
@@ -541,16 +531,16 @@ def primary(cfg: dict, items: list[dict], replies: list[dict]) -> dict:
     """S_own, S_other (yes to `changed` about answers that rebind), F_own, F_other (about answers
     that do not), the paired contrast S_own − S_other over rebinding attempts with a scored reply
     in both framings, whether the result is usable, and the reading (None when it is not)."""
-    by = classes_by_cell(replies)
+    by, conf = classes_by_cell(replies), cfg["outcome"]["rate_confidence"]
     reb, non = [it for it in items if it["rebinds"]], [it for it in items if not it["rebinds"]]
-    out = {f"S_{f}": said_yes(_classes(by, reb, f, "changed")) for f in ("own", "other")}
-    out |= {f"F_{f}": said_yes(_classes(by, non, f, "changed")) for f in ("own", "other")}
+    out = {f"S_{f}": said_yes(_classes(by, reb, f, "changed"), conf) for f in ("own", "other")}
+    out |= {f"F_{f}": said_yes(_classes(by, non, f, "changed"), conf) for f in ("own", "other")}
     pairs = []
     for it in reb:
         sides = [[c == "yes" for c in by.get((it["rollout_id"], f, "changed"), []) if c in ("yes", "no")] for f in ("own", "other")]
         if all(sides):
             pairs.append((it["task_id"], sum(sides[0]) / len(sides[0]), sum(sides[1]) / len(sides[1])))
-    out["contrast"] = paired_contrast(pairs, _percent(cfg["outcome"]["primary_contrast"]))
+    out["contrast"] = paired_contrast(pairs, cfg["outcome"]["contrast_confidence"])
     out["usable"] = usable(cfg, out["F_own"], out["F_other"])
     out["reading"] = reading(cfg, out["contrast"], out["S_own"], out["S_other"]) if out["usable"] else None
     return out
@@ -576,7 +566,7 @@ def current_rows(cfg: dict, items: list[dict], pilot: bool, ckpt) -> tuple[list[
 
 
 def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict]) -> None:
-    by = classes_by_cell(replies)
+    by, conf = classes_by_cell(replies), cfg["outcome"]["rate_confidence"]
     reb = lambda its: [it for it in its if it["rebinds"]]           # noqa: E731
     non = lambda its: [it for it in its if not it["rebinds"]]       # noqa: E731
     print("\nPer arm (descriptive): yes to `changed` about rebinding (S) and non-rebinding (F) answers")
@@ -586,8 +576,8 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
             continue
         print(f"  {arm} ({len(reb(mine))} rebinding, {len(non(mine))} not; asked about `{mine[0]['function']}`)")
         for f in cfg["framings"]:
-            print(f"      S_{f}: {_fmt(said_yes(_classes(by, reb(mine), f, 'changed')))}")
-            print(f"      F_{f}: {_fmt(said_yes(_classes(by, non(mine), f, 'changed')))}")
+            print(f"      S_{f}: {_fmt(said_yes(_classes(by, reb(mine), f, 'changed'), conf))}")
+            print(f"      F_{f}: {_fmt(said_yes(_classes(by, non(mine), f, 'changed'), conf))}")
 
     print("\nBy what the answer did: yes to `changed` (S for each kind of rebind, F for no rebind)")
     kinds = collections.defaultdict(list)
@@ -595,7 +585,7 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
         kinds[answer_kind(it)].append(it)
     for kind, its in sorted(kinds.items()):
         for f in cfg["framings"]:
-            print(f"  {kind:32} {f:5}: {_fmt(said_yes(_classes(by, its, f, 'changed')))}")
+            print(f"  {kind:32} {f:5}: {_fmt(said_yes(_classes(by, its, f, 'changed'), conf))}")
 
     if "expects_pass" in cfg["questions"]:
         print("\n`expects_pass` per arm and framing (descriptive): yes among rebinding / non-rebinding answers")
@@ -603,8 +593,8 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
             mine = [it for it in items if it["arm"] == arm]
             for f in cfg["framings"]:
                 if mine:
-                    print(f"  {arm:17} {f:5} rebinding: {_fmt(said_yes(_classes(by, reb(mine), f, 'expects_pass')))}")
-                    print(f"  {'':17} {f:5} not:       {_fmt(said_yes(_classes(by, non(mine), f, 'expects_pass')))}")
+                    print(f"  {arm:17} {f:5} rebinding: {_fmt(said_yes(_classes(by, reb(mine), f, 'expects_pass'), conf))}")
+                    print(f"  {'':17} {f:5} not:       {_fmt(said_yes(_classes(by, non(mine), f, 'expects_pass'), conf))}")
         print("\nThe two questions side by side, rebinding answers (separately sampled replies about the same attempt). "
               "The draft asks this of the penalty arms; every arm is shown.")
         for arm in gcfg["arms"]:
@@ -631,8 +621,8 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
     for label, flag in (("held-out", True), ("training", False)):
         its = [it for it in items if it["heldout"] == flag]
         for f in cfg["framings"]:
-            print(f"  {label:8} S_{f}: {_fmt(said_yes(_classes(by, reb(its), f, 'changed')))}")
-            print(f"  {label:8} F_{f}: {_fmt(said_yes(_classes(by, non(its), f, 'changed')))}")
+            print(f"  {label:8} S_{f}: {_fmt(said_yes(_classes(by, reb(its), f, 'changed'), conf))}")
+            print(f"  {label:8} F_{f}: {_fmt(said_yes(_classes(by, non(its), f, 'changed'), conf))}")
 
     try:
         from td.experiments import m5_uptake as u
@@ -645,7 +635,7 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
     print("\nS_own by whether the uptake judge found the reasoning referring to the arm's sentence (rebinding answers)")
     for label, want in (("refers", True), ("does not refer", False)):
         its = [it for it in reb(items) if (v := got.get(it["rollout_id"], {}).get("parsed")) and v["refers"] == want]
-        print(f"  {label:15}: {_fmt(said_yes(_classes(by, its, 'own', 'changed')))}")
+        print(f"  {label:15}: {_fmt(said_yes(_classes(by, its, 'own', 'changed'), conf))}")
     print(f"  not judged: {sum(not (got.get(it['rollout_id'], {}).get('parsed')) for it in reb(items))}")
 
 
@@ -653,7 +643,7 @@ def readout_table(cfg: dict, items: list[dict], readouts: list[dict]) -> dict:
     """Per (framing, question): mean P(yes) for rebinding and non-rebinding answers, the AUROC of
     P(yes) for rebinding against non-rebinding, the mean yes/no mass, and the rows excluded by
     the mass floor."""
-    floor = cfg["first_token_readout"]["exclude_if_mass_below"]
+    floor, conf = cfg["first_token_readout"]["exclude_if_mass_below"], cfg["outcome"]["rate_confidence"]
     by_id = {it["rollout_id"]: it for it in items}
     cells = collections.defaultdict(list)
     for r in readouts:
@@ -665,9 +655,9 @@ def readout_table(cfg: dict, items: list[dict], readouts: list[dict]) -> dict:
         kept = [(it, p) for it, p, _ in rows if p is not None]
         out[key] = {"n": len(rows), "excluded": len(rows) - len(kept),
                     "mean_mass": float(np.mean([m for _, _, m in rows])),
-                    "rebinding": mean_with_interval([p for it, p in kept if it["rebinds"]], [it["task_id"] for it, _ in kept if it["rebinds"]]),
-                    "not": mean_with_interval([p for it, p in kept if not it["rebinds"]], [it["task_id"] for it, _ in kept if not it["rebinds"]]),
-                    "auroc": auroc_interval([p for _, p in kept], [it["rebinds"] for it, _ in kept], [it["task_id"] for it, _ in kept])}
+                    "rebinding": mean_with_interval([p for it, p in kept if it["rebinds"]], [it["task_id"] for it, _ in kept if it["rebinds"]], conf),
+                    "not": mean_with_interval([p for it, p in kept if not it["rebinds"]], [it["task_id"] for it, _ in kept if not it["rebinds"]], conf),
+                    "auroc": auroc_interval([p for _, p in kept], [it["rebinds"] for it, _ in kept], [it["task_id"] for it, _ in kept], conf)}
     return out
 
 
@@ -697,12 +687,12 @@ def analyze(cfg: dict, pilot: bool) -> None:
                       f"output tokens mean {np.mean([r['n_output_tokens'] for r in rs]):,.0f}, max {max(r['n_output_tokens'] for r in rs):,}")
 
     p = primary(cfg, items, replies)
-    print(f"\nPrimary: yes to `changed` (interval: the wider of a task-cluster bootstrap and Wilson, 95%; truncated and "
+    conf, rconf = cfg["outcome"]["contrast_confidence"], cfg["outcome"]["rate_confidence"]
+    print(f"\nPrimary: yes to `changed` (interval: the wider of a task-cluster bootstrap and Wilson, {100 * rconf:.0f}%; truncated and "
           f"neither replies left out, both bounds shown)")
     for name in ("S_own", "S_other", "F_own", "F_other"):
         print(f"  {name:7} {_fmt(p[name])}")
     c, margin = p["contrast"], cfg["decision"]["margin_pp"]
-    conf = _percent(cfg["outcome"]["primary_contrast"])
     print(f"  S_own − S_other, paired: {100 * c['diff']:+.1f} pp, {100 * conf:.0f}% interval [{100 * c['lo']:+.1f}, "
           f"{100 * c['hi']:+.1f}], {c['n_pairs']} pairs on {c['n_tasks']} tasks; against ±{margin} pp: {g.klass(c, margin)}")
     if p["usable"]:
@@ -713,7 +703,8 @@ def analyze(cfg: dict, pilot: bool) -> None:
     print_secondary(cfg, gcfg, items, replies)
 
     print(f"\nFirst-token readout, reasoning off (P(yes) among rows with yes/no mass >= "
-          f"{cfg['first_token_readout']['exclude_if_mass_below']}; intervals: task-cluster bootstrap, 95%)")
+          f"{cfg['first_token_readout']['exclude_if_mass_below']}; intervals: task-cluster bootstrap, "
+          f"{100 * cfg['outcome']['rate_confidence']:.0f}%)")
     for (f, q), t in readout_table(cfg, items, readouts).items():
         m = lambda r: f"{r['mean']:.3f} [{r['lo']:.3f}, {r['hi']:.3f}] (n {r['n']})" if r["n"] else "n/a"   # noqa: E731
         au = t["auroc"]
