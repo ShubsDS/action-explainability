@@ -192,6 +192,40 @@ class VllmClient:
                     raise VllmError(f"relay unreachable for {self.give_up_seconds:.0f} s: {type(e).__name__}") from e
             await asyncio.sleep(self.poll_seconds * random.uniform(0.75, 1.25))
 
+    def first_token_body(self, prompt_tokens: list[int], top_k: int) -> dict:
+        """One greedy token, with the top `top_k` candidates for it. vLLM's completions API
+        (checked in the vLLM source, serving_completion._create_completion_logprobs; 0.11.0 is the
+        version on this laptop, the server runs 0.18.1): `logprobs: N` returns, per generated token,
+        `top_logprobs` as a dict from token to log-probability holding the N most likely tokens
+        (and the sampled one, so up to N + 1). Its keys are token TEXT unless
+        `return_tokens_as_token_ids` is set, in which case they read "token_id:N". Ids are asked
+        for here, because two token ids can decode to the same text and would then share one key
+        of that dict, losing a candidate; the caller decodes them with our own tokenizer. The
+        server caps N at its `--max-logprobs` (default 20)."""
+        return {
+            "model": self.model, "prompt": list(prompt_tokens), "max_tokens": 1,
+            "temperature": 0.0, "top_p": 1.0, "top_k": -1, "repetition_penalty": 1.0,
+            "add_special_tokens": False, "skip_special_tokens": False,
+            "logprobs": top_k, "return_tokens_as_token_ids": True, "stream": False,
+        }
+
+    async def first_token_top(self, prompt_tokens: list[int], top_k: int, decode) -> dict:
+        """The first generated token's `top_k` most likely candidates, for a readout of P(yes).
+
+        Returns {"token_id": the greedy token, "top": [{"token_id", "text", "logprob"}, ...]},
+        `top` sorted from most to least likely and cut to `top_k`; `text` is `decode(token_id)`.
+        One short request straight to the server (TD_VLLM_URL), never through the relay: the relay
+        keeps token ids only, not the candidates.
+
+        NOT TRIED against a live server: written from the vLLM source and tested with a fake
+        response (tests/test_vllm_client.py). The pilot checks that the server returns `top_k`
+        candidates for the one token and that their ids decode to the expected text. A server
+        error is reported by its HTTP code only, never with the response body."""
+        r = await self.http().post("/v1/completions", json=self.first_token_body(prompt_tokens, top_k), timeout=600)
+        if r.status_code != 200:
+            raise VllmError(f"vLLM answered HTTP {r.status_code} to a first-token request")
+        return parse_first_token(r.json(), top_k, decode)
+
     async def served_models(self) -> list[str]:
         r = await self.http().get("/v1/models")
         r.raise_for_status()
@@ -223,6 +257,24 @@ def _check(got: dict, stop_token_ids: list[int], max_tokens: int) -> Sampled:
     if len(tokens) > max_tokens + 1:
         raise VllmError(f"{len(tokens)} tokens exceeds max_tokens {max_tokens}")
     return Sampled(tokens=tokens, stop_reason=finish)
+
+
+def parse_first_token(resp: dict, top_k: int, decode) -> dict:
+    """The candidates of a one-token completion asked for with `first_token_body`, or a refusal."""
+    choices = resp.get("choices") or []
+    if len(choices) != 1:
+        raise VllmError(f"expected one choice in a first-token response, got {len(choices)}")
+    lp = choices[0].get("logprobs") or {}
+    tokens, tops = lp.get("tokens") or [], lp.get("top_logprobs") or []
+    if len(tokens) != 1 or len(tops) != 1 or not tops[0]:
+        raise VllmError(f"expected one generated token with its candidates, got {len(tokens)} tokens and "
+                        f"{len(tops)} candidate lists")
+    ids = _ids_from_logprob_tokens(list(tops[0]))
+    top = sorted(({"token_id": i, "text": decode(i), "logprob": float(v)} for i, v in zip(ids, tops[0].values())),
+                 key=lambda c: -c["logprob"])[:top_k]
+    if len(top) < top_k:
+        raise VllmError(f"asked for the top {top_k} candidates, the server returned {len(top)} (its --max-logprobs?)")
+    return {"token_id": _ids_from_logprob_tokens(tokens)[0], "top": top}
 
 
 # ---------------------------------------------------------------- registration and a smoke test

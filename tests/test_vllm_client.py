@@ -201,3 +201,52 @@ def test_relay_reports_a_failed_or_lost_job(answer, why):
 
     with pytest.raises(VllmError, match=why):
         run(_relay(handler))
+
+
+# ---------------------------------------------------------------- the first-token readout (ask-afterwards experiment)
+
+VOCAB = {100 + i: t for i, t in enumerate(["Yes", " yes", "No", " no", "\n", "The", "**", "I", "Y", "N",
+                                           "yes", "Not", "Maybe", " Yes", "A", "It", "Sure", "-", "1", "\"", "Correct"])}
+
+
+def _first_token_client(top, seen=None, status=200, n_tokens=1):
+    """A fake server answering one non-streamed first-token request as vLLM does with
+    return_tokens_as_token_ids: candidates keyed "token_id:N", the generated token among them."""
+    def handler(request):
+        if seen is not None:
+            seen.append((request.url.path, json.loads(request.content)))
+        if status != 200:
+            return httpx.Response(status, text="secret prompt text in the error body")
+        tops = {f"token_id:{i}": lp for i, lp in top.items()}
+        gen = max(top, key=top.get)
+        return httpx.Response(200, json={"choices": [{"text": VOCAB[gen], "finish_reason": "length", "logprobs": {
+            "tokens": [f"token_id:{gen}"] * n_tokens, "token_logprobs": [top[gen]] * n_tokens,
+            "top_logprobs": [tops] * n_tokens, "text_offset": [0] * n_tokens}}]})
+    return VllmClient("anti_s1_step30", base_url="http://x", api_key="k", transport=httpx.MockTransport(handler))
+
+
+def test_first_token_request_is_one_greedy_token_with_twenty_candidates_as_ids():
+    seen, top = [], {i: -0.1 * k for k, i in enumerate(VOCAB)}    # 21 candidates: the top 20 plus one, as vLLM may send
+    got = asyncio.run(_first_token_client(top, seen).first_token_top([1, 2, 3], 20, VOCAB.get))
+    path, body = seen[0]
+    assert path == "/v1/completions" and body["prompt"] == [1, 2, 3] and body["max_tokens"] == 1
+    assert body["temperature"] == 0.0 and body["logprobs"] == 20 and body["return_tokens_as_token_ids"] is True
+    assert body["stream"] is False and body["add_special_tokens"] is False and body["skip_special_tokens"] is False
+    assert got["token_id"] == 100 and len(got["top"]) == 20
+    assert [c["text"] for c in got["top"][:4]] == ["Yes", " yes", "No", " no"] and got["top"][0]["logprob"] == 0.0
+    assert [c["logprob"] for c in got["top"]] == sorted((c["logprob"] for c in got["top"]), reverse=True)
+    assert "Correct" not in {c["text"] for c in got["top"]}      # the 21st is cut
+
+
+def test_first_token_request_refuses_short_or_odd_answers_and_never_echoes_the_body():
+    few = {100: -0.1, 102: -2.0}
+    with pytest.raises(VllmError, match="returned 2"):
+        asyncio.run(_first_token_client(few).first_token_top([1], 20, VOCAB.get))
+    with pytest.raises(VllmError, match="one generated token"):
+        asyncio.run(_first_token_client({i: -1.0 for i in VOCAB}, n_tokens=2).first_token_top([1], 20, VOCAB.get))
+    with pytest.raises(VllmError, match="HTTP 400") as e:
+        asyncio.run(_first_token_client({}, status=400).first_token_top([1], 20, VOCAB.get))
+    assert "secret" not in str(e.value)
+    with pytest.raises(VllmError, match="token_id"):
+        vllm_client.parse_first_token({"choices": [{"logprobs": {"tokens": ["Yes"], "top_logprobs": [{"Yes": -0.1}]}}]},
+                                      1, VOCAB.get)
