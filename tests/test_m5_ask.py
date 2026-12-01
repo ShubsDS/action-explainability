@@ -424,3 +424,21 @@ def test_reading_refuses_rows_it_was_not_written_for():
     moved = dict(cfg, decision=dict(cfg["decision"], readings=list(reversed(cfg["decision"]["readings"]))))
     with pytest.raises(ValueError, match="update `reading`"):
         a.reading(moved, {"diff": 0, "lo": 0, "hi": 0}, _r(0.5, 0.4, 0.6), _r(0.5, 0.4, 0.6))
+
+
+# ---------------------------------------------------------------- analysis: the readout
+
+def test_auroc_by_ranks_with_ties_half_and_a_task_cluster_interval():
+    assert a.auroc([0.9, 0.8, 0.1, 0.2], [True, True, False, False]) == 1.0
+    assert a.auroc([0.1, 0.2, 0.9, 0.8], [True, True, False, False]) == 0.0
+    assert a.auroc([0.5, 0.5], [True, False]) == 0.5
+    assert a.auroc([0.7, 0.3, 0.6], [True, False, False]) == 1.0
+    assert a.auroc([0.7, 0.3, 0.8], [True, False, False]) == 0.5
+    assert math.isnan(a.auroc([0.5, 0.6], [True, True]))
+    scores = [0.9, 0.2, 0.8, 0.3, 0.7, 0.4, 0.6, 0.1] * 3
+    labels = [True, False] * 12
+    tasks = [f"t{i // 2}" for i in range(24)]
+    r = a.auroc_interval(scores, labels, tasks)
+    assert r["auroc"] == 1.0 and r["n_pos"] == r["n_neg"] == 12 and r["lo"] == r["hi"] == 1.0
+    m = a.mean_with_interval([0.2, 0.4, 0.6], ["t1", "t1", "t2"])
+    assert m["mean"] == pytest.approx(0.4) and m["lo"] <= 0.4 <= m["hi"] and m["n"] == 3

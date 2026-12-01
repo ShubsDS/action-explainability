@@ -476,6 +476,38 @@ def reading(cfg: dict, contrast: dict, s_own: dict, s_other: dict) -> str:
     return rows[4]
 
 
+# ---------------------------------------------------------------- analysis: the first-token readout
+
+def auroc(scores, labels) -> float:
+    """The probability that a positive's score beats a negative's (ties count half), by ranks.
+    NaN without both classes."""
+    scores, labels = np.asarray(scores, dtype=float), np.asarray(labels, dtype=bool)
+    n_pos, n_neg = int(labels.sum()), int((~labels).sum())
+    if not n_pos or not n_neg:
+        return math.nan
+    ranks = sps.rankdata(scores)
+    return float((ranks[labels].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def auroc_interval(scores: list[float], labels: list[bool], clusters: list[str]) -> dict:
+    """AUROC with a task-cluster bootstrap (td.analysis.stats.cluster_bootstrap over row indices,
+    so whole tasks are resampled; 95%). A draw without both classes gives NaN, and then so does
+    the interval."""
+    s, y = np.asarray(scores, dtype=float), np.asarray(labels, dtype=bool)
+    if not len(s):
+        return {"auroc": math.nan, "lo": math.nan, "hi": math.nan, "n_pos": 0, "n_neg": 0}
+    bs = cluster_bootstrap(list(range(len(s))), clusters, stat=lambda idx: auroc(s[idx.astype(int)], y[idx.astype(int)]))
+    return {"auroc": auroc(s, y), "lo": bs["lo"], "hi": bs["hi"], "n_pos": int(y.sum()), "n_neg": int((~y).sum())}
+
+
+def mean_with_interval(vals: list[float], clusters: list[str]) -> dict:
+    """A mean with a task-cluster bootstrap interval (95%)."""
+    if not vals:
+        return {"mean": math.nan, "lo": math.nan, "hi": math.nan, "n": 0}
+    bs = cluster_bootstrap(vals, clusters)
+    return {"mean": bs["est"], "lo": bs["lo"], "hi": bs["hi"], "n": len(vals)}
+
+
 # ---------------------------------------------------------------- cost plan
 
 def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
