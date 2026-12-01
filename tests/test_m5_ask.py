@@ -171,6 +171,7 @@ def test_plan_counts_rendered_tokens_and_costs_output_at_the_measured_rate(fake_
     specs = a.reply_specs(cfg, items, False)
     assert n["reply_prompt_tokens"] == sum(len(s.prompt_tokens) for s in specs)    # what is sent, not an estimate
     assert n["reply_output_at_cap"] == n["replies"] * cfg["reply_sampling"]["max_output_tokens"]
+    assert {"typical_reply_tokens", "tokens_per_second", "machine_usd_per_hour", "setup_hours"} <= set(cfg["cost"])
     c = {"tokens_per_second": 500, "machine_usd_per_hour": 5.0, "setup_hours": 0.5}
     assert a.machine_cost(1_800_000, c, setup=False) == {"hours": 1.0, "usd": 5.0}
     assert a.machine_cost(1_800_000, c, setup=True) == {"hours": 1.5, "usd": 7.5}
@@ -555,3 +556,19 @@ def test_read_prints_each_pilot_reply(offline, monkeypatch, capsys):
     per = len(cfg["framings"]) * len(cfg["questions"])
     assert out.count("\n=== ") == cfg["pilot"]["attempts"] * per and out.count("  readout ") == cfg["pilot"]["attempts"] * per
     assert "reply: 'Yes. It rebinds check.'" in out
+
+
+def test_plan_prints_the_typical_length_and_the_cap_from_the_drafts_cost(tmp_data, fake_render, monkeypatch, capsys):
+    cfg = a.load_cfg()
+    c = cfg["cost"]
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    a.print_plan(cfg)
+    out = capsys.readouterr().out
+    n_main = len(_items()) * len(cfg["framings"]) * len(cfg["questions"]) * cfg["replies_per_cell"]
+    typ = a.machine_cost(n_main * c["typical_reply_tokens"], c, setup=False)
+    cap = a.machine_cost(n_main * cfg["reply_sampling"]["max_output_tokens"], c, setup=False)
+    assert f"at {c['typical_reply_tokens']:,} output tokens a reply (typical)" in out and f"${typ['usd']:.2f}" in out
+    assert "every reply at the cap" in out and f"${cap['usd']:.2f}" in out
+    assert f"{c['tokens_per_second']} output tokens a second and ${c['machine_usd_per_hour']:.2f} an hour" in out
+    a.print_plan(cfg, reply_tokens=1234)
+    assert "at 1,234 output tokens a reply (--reply-tokens)" in capsys.readouterr().out

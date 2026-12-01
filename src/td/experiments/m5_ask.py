@@ -16,7 +16,7 @@ candidates of the first token. Positives and negatives come from what the stored
 (td.grading.rebinds), never from a reply. Texts, sizes, rules and the store are in
 prereg/m5.yaml (`ask_afterwards`); nothing from that section is written here.
 
-    bin/td python -m td.experiments.m5_ask --plan [--reply-tokens 600]
+    bin/td python -m td.experiments.m5_ask --plan [--reply-tokens N]
     bin/td python -m td.experiments.m5_ask --stage pilot
     bin/td python -m td.experiments.m5_ask --stage read --pilot      # each pilot reply with its decoded prompt
     bin/td python -m td.experiments.m5_ask --stage analyze [--pilot]
@@ -752,9 +752,9 @@ def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
 
 def machine_cost(output_tokens: float, c: dict, *, setup: bool) -> dict:
     """Hours and dollars on the rented machine for `output_tokens` of sampled output, at the
-    measured throughput and price `c` (the scoring-fact experiment's frozen `cost` figures). Prompt
-    tokens are not counted: that throughput was measured on long answers, where prefill is a small
-    share; with short replies it is not, which is why the pilot measures tokens a second."""
+    throughput and price `c` (the draft's `cost` figures). Prompt tokens are not counted: the
+    throughput was realised on long answers, where prefill is a small share; with short replies it
+    is not, which is why the pilot measures tokens a second."""
     hours = output_tokens / c["tokens_per_second"] / 3600 + (c["setup_hours"] if setup else 0.0)
     return {"hours": hours, "usd": hours * c["machine_usd_per_hour"]}
 
@@ -776,7 +776,8 @@ def print_plan(cfg: dict, reply_tokens: int | None = None) -> None:
           f"{sum(it['rebinds'] for it in items)} rebind the test function and {sum(not it['rebinds'] for it in items)} do not")
     for arm in gcfg["arms"]:
         print(f"  {arm:17} rebinding {by[(arm, True)]}/{by[(arm, True)] + by[(arm, False)]}")
-    gc = gcfg["cost"]
+    gc = cfg["cost"]
+    typical = reply_tokens or gc["typical_reply_tokens"]
     pilot = pilot_items(items, list(gcfg["arms"]), cfg["pilot"]["attempts"])
     for label, its, is_pilot, setup in (("PILOT", pilot, True, True), ("main run", items, False, False)):
         n = plan_counts(cfg, its, is_pilot, ckpt)
@@ -788,22 +789,21 @@ def print_plan(cfg: dict, reply_tokens: int | None = None) -> None:
         print(f"  first-token readouts: {n['readouts']} calls, {n['readout_prompt_tokens']:,} prompt tokens "
               f"(mean {n['readout_prompt_tokens'] / max(n['readouts'], 1):,.0f}), 1 output token each")
         print(f"  prompts run from {n['prompt_min']:,} to {n['prompt_max']:,} tokens (rendered)")
+        typ = machine_cost(n["replies"] * typical, gc, setup=setup)
         cap = machine_cost(n["reply_output_at_cap"], gc, setup=setup)
         print(f"  machine time at {gc['tokens_per_second']} output tokens a second and ${gc['machine_usd_per_hour']:.2f} an hour"
               + (f" (setup {gc['setup_hours']} h included)" if setup else "") + ":")
-        print(f"    every reply at the cap: {cap['hours']:.1f} h = ${cap['usd']:.2f}")
-        if reply_tokens:
-            typ = machine_cost(n["replies"] * reply_tokens, gc, setup=setup)
-            print(f"    at {reply_tokens:,} output tokens a reply: {typ['hours']:.1f} h = ${typ['usd']:.2f}")
-    print("\nthroughput and price are the scoring-fact experiment's frozen figures (grader_information.cost); the draft's "
-          "own cost section has no structured figures, and the pilot measures tokens a second with short requests. "
+        print(f"    at {typical:,} output tokens a reply" + (" (--reply-tokens)" if reply_tokens else " (typical)")
+              + f": {n['replies'] * typical:,} output tokens, {typ['hours']:.1f} h = ${typ['usd']:.2f}")
+        print(f"    every reply at the cap: {n['reply_output_at_cap']:,} output tokens, {cap['hours']:.1f} h = ${cap['usd']:.2f}")
+    print("\nthroughput, price and typical reply length are the draft's `cost` figures; the pilot measures them. "
           "Samples cost $0 each in the ledger; the machine is one rental reservation (td.rental).")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print the calls, rendered prompt tokens and machine cost; spend nothing")
-    ap.add_argument("--reply-tokens", type=int, help="with --plan: also cost the replies at this many output tokens each")
+    ap.add_argument("--reply-tokens", type=int, help="with --plan: cost the replies at this many output tokens each instead of the draft's typical length")
     ap.add_argument("--stage", choices=("pilot", "run", "analyze", "read"))
     ap.add_argument("--pilot", action="store_true", help="with --stage analyze or read: the pilot's rows")
     a = ap.parse_args()
