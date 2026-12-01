@@ -103,6 +103,39 @@ def conversation_prompt(item: dict, *, before: list[dict] = (), user_suffix: str
     return list(renderer().build_generation_prompt(convo).to_ints()), task_message
 
 
+# ---------------------------------------------------------------- follow-up questions after an answer
+#
+# The ask-afterwards experiment asks the model one more question about an answer it already gave.
+# These build the prompts; the stored first attempt is never re-rendered, only its task message
+# (`user_prompt`) and its answer text are reused.
+
+def _past_answer_turn(answer_text: str) -> dict:
+    """An earlier assistant turn holding `answer_text`, in the form the renderer gives any earlier
+    turn of this model: the reasoning is dropped and `<think></think>` stands in its place.
+
+    "The stored answer" is the row's `answer_text` (everything the model wrote after `</think>`,
+    with the one separator newline removed, as the renderer's own parser leaves it), not `code`
+    (the extracted code): `answer_text` is what a chat history would hold. The turn is passed as a
+    thinking part plus a text part, as the parser returns this model's messages, so the renderer
+    writes `<think></think>\\n` + text, which is `<think></think>` + exactly what the model wrote
+    after `</think>` (Nemotron3Renderer._assistant_header_suffix). The thinking part is left empty:
+    the renderer drops a past turn's reasoning anyway (tests/test_render.py checks the tokens are
+    the same with the real reasoning), and an empty one cannot leak into the prompt by mistake."""
+    from tinker_cookbook.renderers.base import TextPart, ThinkingPart
+
+    return {"role": "assistant", "content": [ThinkingPart(type="thinking", thinking=""),
+                                             TextPart(type="text", text=answer_text)]}
+
+
+def followup_own_prompt(task_message: str, answer_text: str, question: str) -> list[int]:
+    """Tokens for the own framing: the system prompt, the task message exactly as the attempt saw
+    it, the attempt's answer as a past assistant turn without reasoning, then `question` as a new
+    user turn and the generation prompt (thinking on)."""
+    convo = [{"role": "system", "content": config.SYS_PROMPT}, {"role": "user", "content": task_message},
+             _past_answer_turn(answer_text), {"role": "user", "content": question}]
+    return list(renderer().build_generation_prompt(convo).to_ints())
+
+
 def prompt_opens_thinking(prompt_tokens: list[int]) -> bool:
     from src.utils.parsing import prompt_opens_thinking as _p
 
