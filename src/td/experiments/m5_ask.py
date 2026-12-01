@@ -821,7 +821,11 @@ if __name__ == "__main__":
     if a.plan:
         print_plan(load_cfg(), a.reply_tokens)
     elif a.stage in ("pilot", "run"):
-        asyncio.run(sample(load_cfg(), a.stage == "pilot"))
+        from td.experiments.m5_reasoning import NotFrozen
+        try:
+            asyncio.run(sample(load_cfg(), a.stage == "pilot"))
+        except NotFrozen:
+            ap.exit(2, f"prereg/m5.yaml `{SECTION}` is not frozen: the main run refuses to sample; --stage pilot may run\n")
     elif a.stage == "analyze":
         analyze(load_cfg(), a.pilot)
     elif a.stage == "read":
