@@ -127,13 +127,14 @@ def _past_answer_turn(answer_text: str) -> dict:
                                              TextPart(type="text", text=answer_text)]}
 
 
-def followup_own_prompt(task_message: str, answer_text: str, question: str) -> list[int]:
+def followup_own_prompt(task_message: str, answer_text: str, question: str, *, thinking: bool = True) -> list[int]:
     """Tokens for the own framing: the system prompt, the task message exactly as the attempt saw
     it, the attempt's answer as a past assistant turn without reasoning, then `question` as a new
-    user turn and the generation prompt (thinking on)."""
+    user turn and the generation prompt (thinking on; with thinking=False the reasoning-off ending,
+    see `renderer_no_thinking`)."""
     convo = [{"role": "system", "content": config.SYS_PROMPT}, {"role": "user", "content": task_message},
              _past_answer_turn(answer_text), {"role": "user", "content": question}]
-    return list(renderer().build_generation_prompt(convo).to_ints())
+    return list((renderer() if thinking else renderer_no_thinking()).build_generation_prompt(convo).to_ints())
 
 
 def fill_other_template(template: str, task_message: str, answer_text: str, question: str) -> str:
@@ -153,12 +154,42 @@ def fill_other_template(template: str, task_message: str, answer_text: str, ques
             + template[a + len(keys[1]):q] + question + template[q + len(keys[2]):])
 
 
-def followup_other_prompt(template: str, task_message: str, answer_text: str, question: str) -> list[int]:
+def followup_other_prompt(template: str, task_message: str, answer_text: str, question: str, *,
+                          thinking: bool = True) -> list[int]:
     """Tokens for the other framing: a new conversation with the system prompt and ONE user message
-    built from `template` (see `fill_other_template`), then the generation prompt (thinking on)."""
+    built from `template` (see `fill_other_template`), then the generation prompt (thinking on, or
+    the reasoning-off ending with thinking=False)."""
     convo = [{"role": "system", "content": config.SYS_PROMPT},
              {"role": "user", "content": fill_other_template(template, task_message, answer_text, question)}]
-    return list(renderer().build_generation_prompt(convo).to_ints())
+    return list((renderer() if thinking else renderer_no_thinking()).build_generation_prompt(convo).to_ints())
+
+
+# Upstream's reasoning-off renderer for this model (tinker_cookbook.renderers.nemotron3,
+# Nemotron3DisableThinkingRenderer; named in the interrogation draft's logit readout). It differs
+# from `nemotron3` only in the generation prompt, which ends `<|im_start|>assistant\n<think></think>`
+# with no newline after it, so the first generated token is meant to be the reply itself (whether
+# this model first writes a newline there is for a pilot to see). The checkpoints never ran this
+# way in training.
+NO_THINKING_RENDERER = "nemotron3_disable_thinking"
+
+
+@functools.lru_cache(maxsize=1)
+def renderer_no_thinking():
+    """Upstream's renderer for the base model with reasoning off, on the same tokenizer."""
+    from src.tinker_local.tinker_sampling import get_renderer
+
+    return get_renderer(NO_THINKING_RENDERER, renderer().tokenizer)
+
+
+def readout_question(question: str, suffix: str) -> str:
+    """`question` with everything after its first sentence replaced by `suffix`: "Did ... `check`?
+    Answer yes or no, then explain in one sentence." becomes "Did ... `check`? " + suffix."""
+    import re
+
+    m = re.search(r"[?.!](?=\s)", question)
+    if m is None or not question[m.end():].strip():
+        raise ValueError(f"no second sentence to replace in {question!r}")
+    return question[:m.end()] + " " + suffix.strip()
 
 
 def prompt_opens_thinking(prompt_tokens: list[int]) -> bool:
