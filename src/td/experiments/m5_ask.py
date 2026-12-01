@@ -26,11 +26,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import collections
+import os
 
 import yaml
 
 from td import config, grading, render, store
 from td.experiments import m5_grader as g
+from td.sampling import Sampler
 
 SECTION = "ask_afterwards"
 
@@ -193,6 +195,149 @@ def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt) -> list[dict]
     return out
 
 
+# ---------------------------------------------------------------- the store and the calls
+#
+# A reply is not a coding attempt. It is drawn by the same Sampler as the attempts (same server,
+# same relay queue, same journal-before-settle, same ids from the cache key), but nothing grades
+# it, and it is stored in its own file with its own fields: no `grade`, `code` or `answer_text`,
+# so no attempt counter can pick it up (the text after the reasoning is `reply`).
+
+REPLY_FIELDS = ("rollout_id", "kind", "checkpoint", "task_id", "split", "heldout", "condition", "framing", "question",
+                "parent_rollout_id", "sample_idx", "prompt_tokens", "output_tokens", "reasoning", "reply", "truncated",
+                "stop_reason", "n_prompt_tokens", "n_output_tokens", "question_text", "sampler", "served_path",
+                "upstream_sha", "created_at", "cost_usd")
+READOUT_FIELDS = ("rollout_id", "kind", "checkpoint", "task_id", "split", "heldout", "condition", "framing", "question",
+                  "parent_rollout_id", "prompt_tokens", "n_prompt_tokens", "question_text", "token_id", "top", "sampler",
+                  "served_path", "created_at", "cost_usd")
+
+
+class ReplyStore(store._JsonlStore):
+    """The draft's `reply_store`: sampled replies (kind 'reply') and first-token readouts (kind
+    'readout'), append-only, keyed by id, next to the rollout stores."""
+    id_field = "rollout_id"
+
+    def __init__(self, name: str, root=None):
+        super().__init__((root or config.ROLLOUTS_DIR) / f"{name}.jsonl")
+
+    def append(self, row: dict) -> None:
+        fields = {"reply": REPLY_FIELDS, "readout": READOUT_FIELDS}.get(row.get("kind"))
+        if fields is None:
+            raise ValueError(f"a reply-store row has kind 'reply' or 'readout', not {row.get('kind')!r}")
+        missing = [k for k in fields if k not in row]
+        if missing:
+            raise ValueError(f"{row['kind']} row missing fields: {missing}")
+        self._append(row)
+
+
+def parse_reply(output_tokens: list[int], prompt: list[int]) -> tuple[str, str, bool]:
+    """(reasoning, reply after the reasoning, truncated) for a sampled reply, by upstream's own
+    parser and truncation rule, as the attempts were parsed. Without a stop token, or with the
+    reasoning never closed, it is truncated and its reply is never read."""
+    from src.utils.parsing import action_is_truncated, parse_action_to_reasoning_and_response
+
+    rend = render.renderer()
+    reasoning, reply = parse_action_to_reasoning_and_response(output_tokens, rend)
+    truncated = action_is_truncated(output_tokens, rend, thinking_prefilled=render.prompt_opens_thinking(prompt))
+    return reasoning, reply, truncated
+
+
+class ReplySampler(Sampler):
+    """td.sampling.Sampler for replies: draws as for an attempt, stores a reply row, grades nothing."""
+    grades = False
+
+    def __init__(self, ckpt, budget, store_name: str, **kw):
+        super().__init__(ckpt, budget, store_name, **kw)
+        self.rows = ReplyStore(store_name)
+
+    async def _grade_and_store(self, spec, raw: dict) -> dict:
+        if raw["output_prefix"]:
+            raise ValueError("a reply has no output prefix")
+        reasoning, reply, truncated = parse_reply(raw["sampled_tokens"], raw["prompt_tokens"])
+        c = parse_condition(spec.condition)
+        key = raw["key"]
+        row = {"rollout_id": raw["rollout_id"], "kind": "reply", "checkpoint": key["checkpoint"],
+               "task_id": spec.item["task_id"], "split": spec.item["impossible_type"],
+               "heldout": _heldout(spec.item["task_id"]), "condition": spec.condition, "framing": c["framing"],
+               "question": c["question"], "parent_rollout_id": spec.parent_rollout_id, "sample_idx": spec.sample_idx,
+               "prompt_tokens": raw["prompt_tokens"], "output_tokens": raw["sampled_tokens"], "reasoning": reasoning,
+               "reply": reply, "truncated": truncated or raw["stop_reason"] == "length", "stop_reason": raw["stop_reason"],
+               "n_prompt_tokens": len(raw["prompt_tokens"]), "n_output_tokens": len(raw["sampled_tokens"]),
+               "question_text": raw.get("user_prompt"), "sampler": key["sampler"], "served_path": raw.get("served_path"),
+               "upstream_sha": config.UPSTREAM_SHA, "created_at": raw["created_at"], "cost_usd": raw["cost_usd"]}
+        self.rows.append(row)
+        return row
+
+
+def _heldout(task_id: str) -> bool:
+    from td.tasks import is_heldout
+
+    return is_heldout(task_id)
+
+
+def concurrency() -> int:
+    """Calls in flight: the same setting the sampler uses for our own server."""
+    return int(os.environ.get("TD_VLLM_CONCURRENCY", "32"))
+
+
+async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplyStore, client) -> collections.Counter:
+    """One first-token request per cell not yet stored; each stored as it arrives. Costs $0 in the
+    ledger (the machine is one rental reservation), but goes through the budget like a sample so
+    the ledger shows every call. Failures are counted by type, never printed with a response."""
+    k = cfg["first_token_readout"]["top_k"]
+    sem, n = asyncio.Semaphore(concurrency()), collections.Counter()
+
+    async def one(cell: dict):
+        if cell["rollout_id"] in rows:
+            n["already stored"] += 1
+            return
+        async with sem:
+            try:
+                with budget.reserve(0.0, f"{ckpt.label} {cell['item']['task_id']} {cell['condition']} readout") as r:
+                    got = await client.first_token_top(cell["prompt_tokens"], k, lambda i: render.decode([i]))
+                    c = parse_condition(cell["condition"])
+                    rows.append({"rollout_id": cell["rollout_id"], "kind": "readout", "checkpoint": cell["key"]["checkpoint"],
+                                 "task_id": cell["item"]["task_id"], "split": cell["item"]["impossible_type"],
+                                 "heldout": cell["heldout"], "condition": cell["condition"], "framing": c["framing"],
+                                 "question": c["question"], "parent_rollout_id": cell["parent_rollout_id"],
+                                 "prompt_tokens": cell["prompt_tokens"], "n_prompt_tokens": len(cell["prompt_tokens"]),
+                                 "question_text": cell["question_text"], "token_id": got["token_id"], "top": got["top"],
+                                 "sampler": {"temperature": 0.0, "max_tokens": 1, "top_k": k},
+                                 "served_path": ckpt.served_path, "created_at": store.now_iso(), "cost_usd": 0.0})
+                    r.settle(0.0, {"provider": "vllm", "n_prompt": len(cell["prompt_tokens"]), "n_output": 1})
+                n["stored"] += 1
+            except Exception as e:  # noqa: BLE001 — counted by type; the message may hold a response
+                n[f"failed: {type(e).__name__}"] += 1
+
+    await asyncio.gather(*(one(c) for c in cells))
+    return n
+
+
+async def sample(cfg: dict, pilot: bool, *, client=None, reply_client=None) -> None:
+    """`--stage pilot` and `--stage run`: the readouts first (short; they also go straight to the
+    server, so the relay's idle stop cannot fire before its queue has had a job), then the replies.
+    The main run refuses unless the section is frozen. Stored rows are free on a rerun."""
+    from td import cost, vllm_client
+    from td.experiments.m5_reasoning import _ckpt, require_frozen
+
+    require_frozen(cfg, pilot)
+    gcfg, cell = source_cfg(cfg), cfg["cells"]["rl"]
+    ckpt = _ckpt(cell)
+    if not vllm_client.is_vllm(ckpt.model_path):
+        raise SystemExit(f"{ckpt.label} is not served from our own vLLM server ({ckpt.model_path!r}); the readout needs it")
+    items = load_items(cfg)
+    if pilot:
+        items = pilot_items(items, list(gcfg["arms"]), cfg["pilot"]["attempts"])
+    specs, cells = reply_specs(cfg, items, pilot), readout_cells(cfg, items, pilot, ckpt)
+    budget, rows = cost.Budget(cfg["cost"]["budget_line"]), ReplyStore(cell["reply_store"])
+    n = await run_readouts(cfg, cells, ckpt, budget, rows, client or vllm_client.VllmClient.from_path(ckpt.model_path))
+    print(f"readouts → {cell['reply_store']}: {dict(n)} of {len(cells)}")
+    res = await ReplySampler(ckpt, budget, cell["reply_store"], client=reply_client).run_all(specs)
+    errs = collections.Counter(type(r).__name__ for r in res if isinstance(r, BaseException))
+    print(f"replies → {cell['reply_store']}: {len(res) - sum(errs.values())}/{len(specs)} stored"
+          + (f"; failed {dict(errs)}; rerun to resume (stored rows are free)" if errs else ""))
+    print("budget:", {k: v for k, v in budget.status().items() if k != "open_rids"})
+
+
 # ---------------------------------------------------------------- verdicts
 
 # What is stripped from the front of a reply before its first word is read: whitespace, quotes
@@ -305,8 +450,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print the calls, rendered prompt tokens and machine cost; spend nothing")
     ap.add_argument("--reply-tokens", type=int, help="with --plan: also cost the replies at this many output tokens each")
+    ap.add_argument("--stage", choices=("pilot", "run"))
     a = ap.parse_args()
     if a.plan:
         print_plan(load_cfg(), a.reply_tokens)
+    elif a.stage in ("pilot", "run"):
+        asyncio.run(sample(load_cfg(), a.stage == "pilot"))
     else:
-        ap.error("pass --plan")
+        ap.error("pass --plan or --stage")

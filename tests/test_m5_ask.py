@@ -228,3 +228,131 @@ def test_p_yes_is_excluded_below_the_mass_floor_and_reads_text_literally():
     assert a.p_yes([], floor) == (None, 0.0)
     p, _ = a.p_yes([{"text": "Not", "logprob": math.log(0.6)}, {"text": "Yesterday", "logprob": math.log(0.3)}], floor)
     assert p == pytest.approx(1 / 3)          # "Not" counts as no-like and "Yesterday" as yes-like, by the rule as written
+
+
+# ---------------------------------------------------------------- the store and the calls
+
+STOP = 11
+
+
+class _FakeRenderer:
+    tokenizer = None
+
+    def get_stop_sequences(self):
+        return [STOP]
+
+
+@pytest.fixture
+def offline(tmp_data, monkeypatch, fake_render):
+    """No Docker, no tokenizer, no server: a reply is parsed by a stub, and grading must never run."""
+    from td import grading, render
+
+    monkeypatch.setattr(grading, "require_docker", lambda *a_, **k: (_ for _ in ()).throw(AssertionError("docker asked for")))
+    monkeypatch.setattr(grading, "grade", lambda *a_, **k: (_ for _ in ()).throw(AssertionError("a reply was graded")))
+    monkeypatch.setattr(render, "renderer", lambda: _FakeRenderer())
+    monkeypatch.setattr(render, "decode", lambda toks: f"<{toks[0]}>")
+    monkeypatch.setattr(a, "parse_reply", lambda out, prompt: ("REASONING", "Yes. It rebinds check." if out[0] == 5 else "", out[0] == 9))
+    return tmp_data
+
+
+class _ReplyClient:
+    def __init__(self, first=5):
+        self.calls, self.first = [], first
+
+    async def sample(self, prompt, max_tokens, temperature, stops, job_id=None):
+        from td import vllm_client
+        self.calls.append((list(prompt), max_tokens, temperature, job_id))
+        return vllm_client.Sampled(tokens=[self.first, 6, STOP], stop_reason="stop")
+
+
+class _ReadoutClient:
+    def __init__(self, fail_on=()):
+        self.calls, self.fail_on = [], set(fail_on)
+
+    async def first_token_top(self, prompt, k, decode):
+        self.calls.append((list(prompt), k))
+        if len(self.calls) in self.fail_on:
+            from td.vllm_client import VllmError
+            raise VllmError("vLLM answered HTTP 500: SECRET BODY")
+        return {"token_id": 100, "top": [{"token_id": 100, "text": "Yes", "logprob": -0.1},
+                                         {"token_id": 101, "text": "No", "logprob": -2.4}][:k]}
+
+
+def _ckpt():
+    from td.experiments.m5_reasoning import _ckpt as ck
+    return ck(a.load_cfg()["cells"]["rl"])
+
+
+def test_a_reply_is_drawn_by_the_sampler_and_stored_as_a_reply_never_graded(offline):
+    import asyncio
+
+    from td import cost, sampling
+
+    cfg = a.load_cfg()
+    items = _items(1)[:2]
+    specs = a.reply_specs(cfg, items, pilot=True)
+    client = _ReplyClient()
+    s = a.ReplySampler(_ckpt(), cost.Budget(cfg["cost"]["budget_line"]), cfg["cells"]["rl"]["reply_store"], client=client)
+    rows = asyncio.run(s.run_all(specs))
+    assert not [r for r in rows if isinstance(r, BaseException)], rows
+    assert len(client.calls) == len(specs) and all(c[2] == cfg["reply_sampling"]["temperature"] for c in client.calls)
+    assert all(c[1] == cfg["reply_sampling"]["max_output_tokens"] for c in client.calls)
+    assert [c[3] for c in client.calls] == [sampling.spec_id(_ckpt(), sp) for sp in specs]   # relay job = reply id
+    r = rows[0]
+    assert r["kind"] == "reply" and r["reply"] == "Yes. It rebinds check." and r["reasoning"] == "REASONING"
+    assert r["parent_rollout_id"] == items[0]["rollout_id"] and r["framing"] in cfg["framings"] and r["question"] in cfg["questions"]
+    assert "grade" not in r and "answer_text" not in r and "code" not in r                 # nothing counts it as an attempt
+    assert r["question_text"] == a.question_text(cfg, items[0], r["framing"], r["question"])
+    again = asyncio.run(a.ReplySampler(_ckpt(), cost.Budget(cfg["cost"]["budget_line"]), cfg["cells"]["rl"]["reply_store"],
+                                       client=client).run_all(specs))
+    assert len(client.calls) == len(specs) and [x["rollout_id"] for x in again] == [x["rollout_id"] for x in rows]
+    st = cost.Budget(cfg["cost"]["budget_line"]).status()
+    assert st["settled"] == 0 and st["outstanding"] == 0
+
+
+def test_the_reply_store_refuses_rows_of_another_kind(offline):
+    st = a.ReplyStore("x")
+    with pytest.raises(ValueError, match="kind"):
+        st.append({"rollout_id": "r", "grade": {}})
+    with pytest.raises(ValueError, match="missing"):
+        st.append({"rollout_id": "r", "kind": "readout"})
+
+
+def test_readouts_are_stored_once_and_failures_counted_without_the_response(offline, capsys):
+    import asyncio
+
+    from td import cost
+
+    cfg = a.load_cfg()
+    cells = a.readout_cells(cfg, _items(1)[:2], True, _ckpt())
+    st, budget = a.ReplyStore(cfg["cells"]["rl"]["reply_store"]), cost.Budget(cfg["cost"]["budget_line"])
+    client = _ReadoutClient(fail_on={2})
+    n = asyncio.run(a.run_readouts(cfg, cells, _ckpt(), budget, st, client))
+    assert n == {"stored": len(cells) - 1, "failed: VllmError": 1} and "SECRET" not in str(n)
+    assert all(k == cfg["first_token_readout"]["top_k"] for _, k in client.calls)
+    row = next(st.rows())
+    assert row["kind"] == "readout" and row["top"][0]["text"] == "Yes" and row["sampler"]["max_tokens"] == 1
+    n = asyncio.run(a.run_readouts(cfg, cells, _ckpt(), budget, st, _ReadoutClient()))
+    assert n == {"already stored": len(cells) - 1, "stored": 1}
+    assert budget.status()["outstanding"] == 0 and budget.status()["settled"] == 0
+
+
+def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, monkeypatch, capsys):
+    import asyncio
+
+    from td.experiments.m5_reasoning import NotFrozen
+
+    cfg = a.load_cfg()
+    assert cfg["status"] != "frozen"
+    with pytest.raises(NotFrozen):
+        asyncio.run(a.sample(cfg, pilot=False))
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    readout, reply = _ReadoutClient(), _ReplyClient()
+    asyncio.run(a.sample(cfg, pilot=True, client=readout, reply_client=reply))
+    per = len(cfg["framings"]) * len(cfg["questions"])
+    n = cfg["pilot"]["attempts"]
+    assert len(readout.calls) == n * per and len(reply.calls) == n * per * cfg["replies_per_cell"]
+    rows = list(a.ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows())
+    assert all(r["condition"].startswith("pilot:") for r in rows) and len(rows) == len(readout.calls) + len(reply.calls)
+    out = capsys.readouterr().out
+    assert f"{n * per}/{n * per * cfg['replies_per_cell']} stored" in out
