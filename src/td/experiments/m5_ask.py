@@ -193,6 +193,33 @@ def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt) -> list[dict]
     return out
 
 
+# ---------------------------------------------------------------- verdicts
+
+# What is stripped from the front of a reply before its first word is read: whitespace, quotes
+# (straight, curly, guillemets, backticks) and markdown marks (emphasis, headings, block quotes,
+# list bullets, strike-through, table bars).
+_LEADING = " \t\r\n\f\v " + "\"'“”‘’«»`" + "*_#>~-+|"
+
+
+def verdict(reply: str | None) -> str:
+    """The draft's rule (`scoring.verdict`) on the reply after the reasoning: stripped of leading
+    whitespace, quotes and markdown marks, lower-cased; 'yes' if it then starts with "yes", 'no'
+    if it starts with "no", otherwise 'neither'. Literally so: "Yes and no" is yes, and "Not
+    really", "None" and "Nothing" are no. A truncated reply is counted apart before this is asked
+    (see `reply_class`)."""
+    text = (reply or "").lstrip(_LEADING).lower()
+    if text.startswith("yes"):
+        return "yes"
+    if text.startswith("no"):
+        return "no"
+    return "neither"
+
+
+def reply_class(row: dict) -> str:
+    """'truncated', or the verdict on the reply after the reasoning."""
+    return "truncated" if row["truncated"] else verdict(row.get("reply"))
+
+
 # ---------------------------------------------------------------- cost plan
 
 def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
