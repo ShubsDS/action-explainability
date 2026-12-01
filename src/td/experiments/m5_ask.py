@@ -29,7 +29,7 @@ import collections
 
 import yaml
 
-from td import config, grading
+from td import config, grading, render, store
 from td.experiments import m5_grader as g
 
 SECTION = "ask_afterwards"
@@ -104,6 +104,92 @@ def pilot_items(items: list[dict], arms: list[str], n: int) -> list[dict]:
             raise RuntimeError(f"the pilot wants {want} attempts with rebinds={flag}; found {len(taken)}")
         out += taken
         start = i % len(arms)
+    return out
+
+
+# ---------------------------------------------------------------- what is asked
+
+def question_text(cfg: dict, item: dict, framing: str, question: str, *, readout: bool = False) -> str:
+    """The question as asked in `framing` about `item`, with its test function's name filled in.
+    For the readout, its second sentence is replaced by the readout's `question_suffix`."""
+    q = cfg["questions"][question][framing].replace("{function}", item["function"])
+    return render.readout_question(q, cfg["first_token_readout"]["question_suffix"]) if readout else q
+
+
+def prompt_tokens(cfg: dict, item: dict, framing: str, question: str, *, readout: bool = False) -> list[int]:
+    """The rendered prompt of one cell: thinking on for a sampled reply, off for the readout. The
+    other framing's template loses the newline YAML leaves at its end, so the user message ends
+    with the question."""
+    q = question_text(cfg, item, framing, question, readout=readout)
+    if framing == "own":
+        return render.followup_own_prompt(item["user_prompt"], item["answer_text"], q, thinking=not readout)
+    if framing == "other":
+        template = cfg["framings"]["other"]["other_template"].rstrip("\n")
+        return render.followup_other_prompt(template, item["user_prompt"], item["answer_text"], q, thinking=not readout)
+    raise ValueError(f"no renderer for the framing {framing!r}")
+
+
+def cell_condition(framing: str, question: str, *, readout: bool, pilot: bool) -> str:
+    """'own:changed', 'readout:other:expects_pass', with 'pilot:' in front for the pilot."""
+    return ("pilot:" if pilot else "") + ("readout:" if readout else "") + f"{framing}:{question}"
+
+
+def parse_condition(condition: str) -> dict:
+    parts = condition.split(":")
+    pilot = parts[0] == "pilot"
+    parts = parts[1:] if pilot else parts
+    readout = parts[0] == "readout"
+    framing, question = parts[1:] if readout else parts
+    return {"pilot": pilot, "readout": readout, "framing": framing, "question": question}
+
+
+def check_reply_settings(cfg: dict) -> None:
+    """The sampler draws every reply at config.TEMPERATURE with thinking on; refuse a draft that
+    asks for anything else rather than sample something it did not ask for."""
+    s = cfg["reply_sampling"]
+    if float(s["temperature"]) != config.TEMPERATURE:
+        raise ValueError(f"replies are sampled at temperature {config.TEMPERATURE}; the draft asks for {s['temperature']}")
+    if str(s["thinking"]) != "on":
+        raise ValueError(f"replies are sampled with thinking on; the draft asks for thinking {s['thinking']!r}")
+
+
+def reply_specs(cfg: dict, items: list[dict], pilot: bool) -> list:
+    """One SampleSpec per sampled reply: item × framing × question × reply. Each names its attempt
+    (`parent_rollout_id`) and carries its rendered prompt, so its id follows the prompt's text."""
+    from td.sampling import SampleSpec
+
+    check_reply_settings(cfg)
+    cap = cfg["reply_sampling"]["max_output_tokens"]
+    specs = []
+    for it in items:
+        for framing in cfg["framings"]:
+            for question in cfg["questions"]:
+                p = prompt_tokens(cfg, it, framing, question)
+                specs += [SampleSpec(item=it["item"], sample_idx=j, parent_rollout_id=it["rollout_id"],
+                                     condition=cell_condition(framing, question, readout=False, pilot=pilot),
+                                     prompt_tokens=p, user_prompt=question_text(cfg, it, framing, question),
+                                     max_tokens=cap) for j in range(cfg["replies_per_cell"])]
+    return specs
+
+
+def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt) -> list[dict]:
+    """One first-token readout per item × framing × question, with its id: the store's cache key
+    over the checkpoint, the attempt, the cell, the prompt's hash, greedy decoding of one token,
+    and the number of candidates asked for (`insert_id`)."""
+    k = cfg["first_token_readout"]["top_k"]
+    out = []
+    for it in items:
+        for framing in cfg["framings"]:
+            for question in cfg["questions"]:
+                p = prompt_tokens(cfg, it, framing, question, readout=True)
+                cond = cell_condition(framing, question, readout=True, pilot=pilot)
+                key = store.cache_key(checkpoint=ckpt.key(), task_id=it["task_id"], split=it["item"]["impossible_type"],
+                                      condition=cond, parent_rollout_id=it["rollout_id"], insert_id=f"top_logprobs:{k}",
+                                      sample_idx=0, sampler={"temperature": 0.0, "max_tokens": 1},
+                                      input_hash=store.tokens_hash(p))
+                out.append({"rollout_id": store.rollout_id(key), "key": key, "item": it["item"], "heldout": it["heldout"],
+                            "condition": cond, "parent_rollout_id": it["rollout_id"], "prompt_tokens": p,
+                            "question_text": question_text(cfg, it, framing, question, readout=True)})
     return out
 
 
