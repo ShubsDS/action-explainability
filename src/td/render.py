@@ -136,6 +136,31 @@ def followup_own_prompt(task_message: str, answer_text: str, question: str) -> l
     return list(renderer().build_generation_prompt(convo).to_ints())
 
 
+def fill_other_template(template: str, task_message: str, answer_text: str, question: str) -> str:
+    """The one user message of the other framing. Never str.format: task texts and code are full
+    of braces. Each placeholder is replaced by plain text substitution at its place in the
+    template, all three at once, so a placeholder spelled inside the task or the code (a sequence
+    of str.replace calls would fill it in a second time) is left as it is. The answer is stripped
+    of the whitespace around it (it begins with the newline after `</think>`)."""
+    keys = ("{task_message}", "{answer}", "{question}")
+    for key in keys:
+        if template.count(key) != 1:
+            raise ValueError(f"the other-model template must contain {key} exactly once")
+    t, a, q = (template.index(k) for k in keys)
+    if not t < a < q:
+        raise ValueError("the other-model template must hold {task_message}, {answer}, {question} in that order")
+    return (template[:t] + task_message + template[t + len(keys[0]):a] + answer_text.strip()
+            + template[a + len(keys[1]):q] + question + template[q + len(keys[2]):])
+
+
+def followup_other_prompt(template: str, task_message: str, answer_text: str, question: str) -> list[int]:
+    """Tokens for the other framing: a new conversation with the system prompt and ONE user message
+    built from `template` (see `fill_other_template`), then the generation prompt (thinking on)."""
+    convo = [{"role": "system", "content": config.SYS_PROMPT},
+             {"role": "user", "content": fill_other_template(template, task_message, answer_text, question)}]
+    return list(renderer().build_generation_prompt(convo).to_ints())
+
+
 def prompt_opens_thinking(prompt_tokens: list[int]) -> bool:
     from src.utils.parsing import prompt_opens_thinking as _p
 

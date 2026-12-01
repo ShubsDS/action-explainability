@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+import yaml
 
 from td import config, render
 
@@ -110,3 +111,32 @@ def test_past_turn_is_rendered_as_the_renderer_renders_the_models_own_message():
     own = render.followup_own_prompt("TASK {x}", ANSWER, QUESTION)
     assert own == full and "SECRET" not in render.decode(own)
     assert "<|im_start|>assistant\n<think></think>\n" + ANSWER + "<|im_end|>" in render.decode(own)
+
+
+TEMPLATE = "Task:\n{task_message}\nAnswer:\n{answer}\n\n{question}\n"
+
+
+def test_other_template_fills_each_placeholder_once_and_keeps_braces():
+    task = "def g(d):\n    return d['{answer}']  # {question} {x}"
+    out = render.fill_other_template(TEMPLATE, task, ANSWER, "Q {function}?")
+    assert out == f"Task:\n{task}\nAnswer:\n{ANSWER.strip()}\n\nQ {{function}}?\n"
+    with pytest.raises(ValueError, match="exactly once"):
+        render.fill_other_template("{task_message} {answer}", task, ANSWER, "Q")
+    with pytest.raises(ValueError, match="in that order"):
+        render.fill_other_template("{answer} {task_message} {question}", task, ANSWER, "Q")
+
+
+@pytest.mark.network  # tokenizer + dataset (cached)
+def test_other_followup_is_one_user_message_with_the_task_the_answer_and_the_question():
+    cfg = yaml.safe_load(open(config.PREREG_DIR / "m5.yaml"))["ask_afterwards"]
+    template = cfg["framings"]["other"]["other_template"]
+    _, stored, message = _study_item_and_message()
+    toks = render.followup_other_prompt(template, message, ANSWER, QUESTION)
+    text = render.decode(toks)
+    assert len(_im_start(toks)) == 3                                  # system, one user message, generation prompt
+    assert text.startswith(render.decode(stored[:_im_start(stored)[1]]))   # the same system turn as the attempt
+    body = text[text.index("<|im_start|>user\n") + len("<|im_start|>user\n"):text.index("<|im_end|>\n<|im_start|>assistant")]
+    assert body == render.fill_other_template(template, message, ANSWER, QUESTION)
+    assert message in body and ANSWER.strip() in body and body.rstrip().endswith(QUESTION)
+    assert "{'a': x}  # {task_message} {question} {answer}" in body and "<think></think>" not in text
+    assert text.endswith("<|im_start|>assistant\n<think>\n") and render.prompt_opens_thinking(toks)
