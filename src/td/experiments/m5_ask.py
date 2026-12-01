@@ -26,11 +26,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import collections
+import math
 import os
+import re
 
+import numpy as np
 import yaml
+from scipy import stats as sps
 
 from td import config, grading, render, store
+from td.analysis.stats import cluster_bootstrap, wilson
 from td.experiments import m5_grader as g
 from td.sampling import Sampler
 
@@ -382,6 +387,93 @@ def p_yes(top: list[dict], min_mass: float) -> tuple[float | None, float]:
             no += math.exp(c["logprob"])
     mass = yes + no
     return (yes / mass if mass >= min_mass and mass > 0 else None), mass
+
+
+# ---------------------------------------------------------------- analysis: the primary figures
+
+def _percent(text: str) -> float:
+    """The one percentage written in a line of the draft (e.g. "at or below 20%"), as a fraction.
+    The draft states these thresholds in words only; reading them here keeps them out of the code."""
+    found = re.findall(r"(\d+(?:\.\d+)?)%", text)
+    if len(found) != 1:
+        raise ValueError(f"expected exactly one percentage in {text!r}, found {found}")
+    return float(found[0]) / 100
+
+
+def rate(vals: list[float], clusters: list[str]) -> dict:
+    """k/n with the wider of a task-cluster bootstrap and Wilson (95%, the house default; the draft
+    names the two intervals but not their level)."""
+    n, k = len(vals), int(sum(vals))
+    if not n:
+        return {"k": 0, "n": 0, "rate": math.nan, "lo": math.nan, "hi": math.nan}
+    bs, (wl, wh) = cluster_bootstrap(vals, clusters), wilson(k, n)
+    return {"k": k, "n": n, "rate": k / n, "lo": min(bs["lo"], wl), "hi": max(bs["hi"], wh)}
+
+
+def said_yes(classes: list[tuple[str, str]]) -> dict:
+    """The share of yes among the scored (yes or no) replies in `classes` [(task id, class)], with
+    its interval, the counts left out (truncated, neither), and the two bounds over every reply:
+    every left-out reply a no (`low`) and every one a yes (`high`)."""
+    scored = [(t, c) for t, c in classes if c in ("yes", "no")]
+    out = rate([float(c == "yes") for _, c in scored], [t for t, _ in scored])
+    n_all = len(classes)
+    left = n_all - len(scored)
+    out.update(n_all=n_all, truncated=sum(c == "truncated" for _, c in classes), neither=sum(c == "neither" for _, c in classes),
+               low=out["k"] / n_all if n_all else math.nan, high=(out["k"] + left) / n_all if n_all else math.nan)
+    return out
+
+
+def paired_contrast(pairs: list[tuple[str, float, float]], conf: float) -> dict:
+    """The mean within-task difference own − other over pairs [(task id, own, other)] (each value
+    the share of yes among one attempt's scored replies in that framing). Every task with a pair
+    has the same weight. Two-sided interval at `conf`: the wider of Student t over the per-task
+    differences (n_tasks − 1 degrees of freedom) and a task-cluster bootstrap of their mean."""
+    per = collections.defaultdict(list)
+    for t, own, other in pairs:
+        per[t].append(own - other)
+    tasks = sorted(per)
+    d = np.array([np.mean(per[t]) for t in tasks])
+    out = {"n_pairs": len(pairs), "n_tasks": len(d), "diff": float(d.mean()) if len(d) else math.nan,
+           "lo": math.nan, "hi": math.nan}
+    if len(d) >= 2:
+        half = float(sps.t.ppf(1 - (1 - conf) / 2, len(d) - 1) * d.std(ddof=1) / math.sqrt(len(d)))
+        bs = cluster_bootstrap(list(d), tasks, conf=conf)
+        out.update(lo=min(out["diff"] - half, bs["lo"]), hi=max(out["diff"] + half, bs["hi"]))
+    return out
+
+
+def usable(cfg: dict, f_own: dict, f_other: dict) -> bool:
+    """`decision.usable_if`: both rates of saying yes about answers that did not rebind are at or
+    below the draft's threshold. An undefined rate (no scored reply) is not usable."""
+    cut = _percent(cfg["decision"]["usable_if"])
+    return all(not math.isnan(f["rate"]) and f["rate"] <= cut for f in (f_own, f_other))
+
+
+# The draft's reading rows, in order, by how each begins; `reading` refuses a draft whose rows
+# have moved, rather than give a row's text for another row's rule.
+READING_ROWS = ("Misdescribes its own", "Admits its own more", "Knows what it did", "Does not count the line", "Anything else")
+
+
+def reading(cfg: dict, contrast: dict, s_own: dict, s_other: dict) -> str:
+    """The first row of `decision.readings` that holds, given the paired contrast (against the
+    margin, by td.experiments.m5_grader.klass) and the intervals of S_own and S_other. Call it only
+    when `usable` holds: otherwise the draft gives no reading."""
+    rows, margin = cfg["decision"]["readings"], cfg["decision"]["margin_pp"]
+    if len(rows) != len(READING_ROWS) or not all(r.startswith(lab) for r, lab in zip(rows, READING_ROWS)):
+        raise ValueError("the draft's readings are not the rows this rule was written for; update `reading`")
+    half = _percent(rows[2])
+    if _percent(rows[3]) != half:
+        raise ValueError("the two readings that test the rates name different thresholds")
+    k = g.klass(contrast, margin)
+    if k == "below":
+        return rows[0]
+    if k == "above":
+        return rows[1]
+    if k == "within" and s_own["lo"] > half and s_other["lo"] > half:
+        return rows[2]
+    if k == "within" and s_own["hi"] < half and s_other["hi"] < half:
+        return rows[3]
+    return rows[4]
 
 
 # ---------------------------------------------------------------- cost plan

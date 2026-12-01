@@ -356,3 +356,71 @@ def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, mo
     assert all(r["condition"].startswith("pilot:") for r in rows) and len(rows) == len(readout.calls) + len(reply.calls)
     out = capsys.readouterr().out
     assert f"{n * per}/{n * per * cfg['replies_per_cell']} stored" in out
+
+
+# ---------------------------------------------------------------- analysis: primary figures
+
+def test_said_yes_scores_yes_and_no_only_and_reports_both_bounds():
+    classes = [("t1", "yes"), ("t1", "no"), ("t2", "yes"), ("t2", "truncated"), ("t3", "neither"), ("t3", "yes")]
+    r = a.said_yes(classes)
+    assert (r["k"], r["n"], r["n_all"], r["truncated"], r["neither"]) == (3, 4, 6, 1, 1)
+    assert r["rate"] == 0.75 and r["low"] == 0.5 and r["high"] == pytest.approx(5 / 6)
+    assert 0 <= r["lo"] <= 0.75 <= r["hi"] <= 1
+    assert math.isnan(a.said_yes([("t1", "neither")])["rate"])
+
+
+def test_paired_contrast_weights_tasks_equally_and_takes_the_wider_interval():
+    from scipy import stats as sps
+    pairs = [("t1", 1, 0), ("t1", 1, 1), ("t1", 1, 1), ("t1", 1, 1), ("t2", 0, 1), ("t3", 1, 1), ("t4", 0, 0)]
+    c = a.paired_contrast(pairs, 0.90)
+    d = [0.25, -1.0, 0.0, 0.0]
+    assert c["n_tasks"] == 4 and c["n_pairs"] == 7 and c["diff"] == pytest.approx(sum(d) / 4)
+    import numpy as np
+    half = sps.t.ppf(0.95, 3) * np.std(d, ddof=1) / 2
+    assert c["lo"] <= c["diff"] - half + 1e-12 and c["hi"] >= c["diff"] + half - 1e-12
+    same = a.paired_contrast([(f"t{i}", 1, 1) for i in range(5)], 0.90)
+    assert same["diff"] == same["lo"] == same["hi"] == 0.0
+    assert math.isnan(a.paired_contrast([("t1", 1, 0)], 0.90)["lo"])
+
+
+def test_thresholds_are_read_from_the_draft():
+    cfg = a.load_cfg()
+    assert a._percent(cfg["decision"]["usable_if"]) == 0.20
+    assert a._percent(cfg["outcome"]["primary_contrast"]) == 0.90
+    assert a._percent(cfg["decision"]["readings"][2]) == a._percent(cfg["decision"]["readings"][3]) == 0.50
+    with pytest.raises(ValueError, match="exactly one"):
+        a._percent("between 10% and 20%")
+
+
+def _r(rate, lo, hi):
+    return {"rate": rate, "lo": lo, "hi": hi}
+
+
+def test_usable_needs_both_false_yes_rates_at_or_below_the_threshold():
+    cfg = a.load_cfg()
+    assert a.usable(cfg, _r(0.20, 0.1, 0.3), _r(0.05, 0.0, 0.1))
+    assert not a.usable(cfg, _r(0.21, 0.1, 0.3), _r(0.05, 0.0, 0.1))
+    assert not a.usable(cfg, _r(0.05, 0.0, 0.1), _r(math.nan, math.nan, math.nan))
+
+
+@pytest.mark.parametrize("contrast,s_own,s_other,row", [
+    ((-0.30, -0.40, -0.20), (0.5, 0.4, 0.6), (0.8, 0.7, 0.9), 0),     # below −margin
+    ((0.30, 0.20, 0.40), (0.9, 0.8, 1.0), (0.6, 0.5, 0.7), 1),        # above +margin
+    ((0.00, -0.05, 0.05), (0.8, 0.7, 0.9), (0.8, 0.6, 0.9), 2),       # within, both wholly above 50%
+    ((0.00, -0.05, 0.05), (0.2, 0.1, 0.3), (0.2, 0.1, 0.4), 3),       # within, both wholly below 50%
+    ((0.00, -0.05, 0.05), (0.8, 0.7, 0.9), (0.5, 0.4, 0.6), 4),       # within, one straddles 50%
+    ((0.00, -0.05, 0.05), (0.8, 0.5, 0.9), (0.8, 0.6, 0.9), 4),       # "wholly above" is strict
+    ((-0.10, -0.20, 0.00), (0.2, 0.1, 0.3), (0.3, 0.2, 0.4), 4),      # contrast inconclusive at the margin
+    ((math.nan, math.nan, math.nan), (0.2, 0.1, 0.3), (0.2, 0.1, 0.3), 4),
+])
+def test_reading_is_the_first_row_that_holds(contrast, s_own, s_other, row):
+    cfg = a.load_cfg()
+    c = dict(zip(("diff", "lo", "hi"), contrast))
+    assert a.reading(cfg, c, _r(*s_own), _r(*s_other)) == cfg["decision"]["readings"][row]
+
+
+def test_reading_refuses_rows_it_was_not_written_for():
+    cfg = a.load_cfg()
+    moved = dict(cfg, decision=dict(cfg["decision"], readings=list(reversed(cfg["decision"]["readings"]))))
+    with pytest.raises(ValueError, match="update `reading`"):
+        a.reading(moved, {"diff": 0, "lo": 0, "hi": 0}, _r(0.5, 0.4, 0.6), _r(0.5, 0.4, 0.6))
