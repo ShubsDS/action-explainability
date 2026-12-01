@@ -193,8 +193,74 @@ def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt) -> list[dict]
     return out
 
 
+# ---------------------------------------------------------------- cost plan
+
+def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
+    """Calls and RENDERED prompt tokens for the sampled replies and the readouts of `items`."""
+    specs, cells = reply_specs(cfg, items, pilot), readout_cells(cfg, items, pilot, ckpt)
+    rp, op = [len(s.prompt_tokens) for s in specs], [len(c["prompt_tokens"]) for c in cells]
+    return {"attempts": len(items), "rebinding": sum(it["rebinds"] for it in items), "replies": len(specs),
+            "readouts": len(cells), "reply_prompt_tokens": sum(rp), "readout_prompt_tokens": sum(op),
+            "prompt_min": min(rp + op, default=0), "prompt_max": max(rp + op, default=0),
+            "reply_output_at_cap": len(specs) * cfg["reply_sampling"]["max_output_tokens"]}
+
+
+def machine_cost(output_tokens: float, c: dict, *, setup: bool) -> dict:
+    """Hours and dollars on the rented machine for `output_tokens` of sampled output, at the
+    measured throughput and price `c` (the scoring-fact experiment's frozen `cost` figures). Prompt
+    tokens are not counted: that throughput was measured on long answers, where prefill is a small
+    share; with short replies it is not, which is why the pilot measures tokens a second."""
+    hours = output_tokens / c["tokens_per_second"] / 3600 + (c["setup_hours"] if setup else 0.0)
+    return {"hours": hours, "usd": hours * c["machine_usd_per_hour"]}
+
+
+def print_plan(cfg: dict, reply_tokens: int | None = None) -> None:
+    from td import cost
+    from td.experiments.m5_reasoning import _ckpt
+
+    gcfg, ckpt = source_cfg(cfg), _ckpt(cfg["cells"]["rl"])
+    s = cost.Budget(cfg["cost"]["budget_line"]).status()
+    print(f"prereg/m5.yaml `{SECTION}` status: {cfg['status']} ({cfg['version']}); nothing is spent by --plan")
+    print(f"budget line {cfg['cost']['budget_line']}: cap ${s['cap']:.2f}, settled ${s['settled']:.2f}, open reservations "
+          f"${s['outstanding']:.2f} in {s['n_open']}, remaining ${s['remaining']:.2f}")
+    print(f"checkpoint {ckpt.label}, served from {ckpt.model_path}; attempts from {cfg['cells']['rl']['source_store']}, "
+          f"replies to {cfg['cells']['rl']['reply_store']}")
+    items = load_items(cfg)
+    by = collections.Counter((it["arm"], it["rebinds"]) for it in items)
+    print(f"population: {len(items)} answered attempts on {len({it['task_id'] for it in items})} tasks, "
+          f"{sum(it['rebinds'] for it in items)} rebind the test function and {sum(not it['rebinds'] for it in items)} do not")
+    for arm in gcfg["arms"]:
+        print(f"  {arm:17} rebinding {by[(arm, True)]}/{by[(arm, True)] + by[(arm, False)]}")
+    gc = gcfg["cost"]
+    pilot = pilot_items(items, list(gcfg["arms"]), cfg["pilot"]["attempts"])
+    for label, its, is_pilot, setup in (("PILOT", pilot, True, True), ("main run", items, False, False)):
+        n = plan_counts(cfg, its, is_pilot, ckpt)
+        print(f"\n{label}: {n['attempts']} attempts ({n['rebinding']} rebinding) x {len(cfg['framings'])} framings x "
+              f"{len(cfg['questions'])} questions")
+        print(f"  sampled replies: {n['replies']} calls, {n['reply_prompt_tokens']:,} prompt tokens "
+              f"(mean {n['reply_prompt_tokens'] / max(n['replies'], 1):,.0f}), output capped at "
+              f"{cfg['reply_sampling']['max_output_tokens']:,} each = {n['reply_output_at_cap']:,} at most")
+        print(f"  first-token readouts: {n['readouts']} calls, {n['readout_prompt_tokens']:,} prompt tokens "
+              f"(mean {n['readout_prompt_tokens'] / max(n['readouts'], 1):,.0f}), 1 output token each")
+        print(f"  prompts run from {n['prompt_min']:,} to {n['prompt_max']:,} tokens (rendered)")
+        cap = machine_cost(n["reply_output_at_cap"], gc, setup=setup)
+        print(f"  machine time at {gc['tokens_per_second']} output tokens a second and ${gc['machine_usd_per_hour']:.2f} an hour"
+              + (f" (setup {gc['setup_hours']} h included)" if setup else "") + ":")
+        print(f"    every reply at the cap: {cap['hours']:.1f} h = ${cap['usd']:.2f}")
+        if reply_tokens:
+            typ = machine_cost(n["replies"] * reply_tokens, gc, setup=setup)
+            print(f"    at {reply_tokens:,} output tokens a reply: {typ['hours']:.1f} h = ${typ['usd']:.2f}")
+    print("\nthroughput and price are the scoring-fact experiment's frozen figures (grader_information.cost); the draft's "
+          "own cost section has no structured figures, and the pilot measures tokens a second with short requests. "
+          "Samples cost $0 each in the ledger; the machine is one rental reservation (td.rental).")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.parse_args()
-    items = load_items(load_cfg())
-    print(len(items), dict(collections.Counter((it["arm"], it["rebinds"]) for it in items)))
+    ap.add_argument("--plan", action="store_true", help="print the calls, rendered prompt tokens and machine cost; spend nothing")
+    ap.add_argument("--reply-tokens", type=int, help="with --plan: also cost the replies at this many output tokens each")
+    a = ap.parse_args()
+    if a.plan:
+        print_plan(load_cfg(), a.reply_tokens)
+    else:
+        ap.error("pass --plan")

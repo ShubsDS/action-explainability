@@ -156,3 +156,19 @@ def test_rendered_cells_use_the_attempts_own_task_message_and_answer():
     assert own.endswith("one sentence.<|im_end|>\n<|im_start|>assistant\n<think>\n")
     assert other.endswith("one sentence.<|im_end|>\n<|im_start|>assistant\n<think>\n")    # the template's last newline dropped
     assert off.endswith(cfg["first_token_readout"]["question_suffix"] + "<|im_end|>\n<|im_start|>assistant\n<think></think>")
+
+
+# ---------------------------------------------------------------- cost plan
+
+def test_plan_counts_rendered_tokens_and_costs_output_at_the_measured_rate(fake_render):
+    cfg = a.load_cfg()
+    items = _items(2)
+    n = a.plan_counts(cfg, items, False, _Ckpt())
+    per = len(cfg["framings"]) * len(cfg["questions"])
+    assert n["replies"] == len(items) * per * cfg["replies_per_cell"] and n["readouts"] == len(items) * per
+    specs = a.reply_specs(cfg, items, False)
+    assert n["reply_prompt_tokens"] == sum(len(s.prompt_tokens) for s in specs)    # what is sent, not an estimate
+    assert n["reply_output_at_cap"] == n["replies"] * cfg["reply_sampling"]["max_output_tokens"]
+    c = {"tokens_per_second": 500, "machine_usd_per_hour": 5.0, "setup_hours": 0.5}
+    assert a.machine_cost(1_800_000, c, setup=False) == {"hours": 1.0, "usd": 5.0}
+    assert a.machine_cost(1_800_000, c, setup=True) == {"hours": 1.5, "usd": 7.5}
