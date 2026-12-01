@@ -1063,7 +1063,7 @@ token.
     first-token request in `vllm_client`, the reasoning-off prompt ending, the runner. The
     user decides before any freeze: whether to keep the second question, whether to run the
     control and in which form, the reworded text, and the rental. Vast credit: $7.38.
-- **2026-12-01. The ask-afterwards experiment is built, offline only.** Nothing was sampled, no
+- 2026-12-01: **The ask-afterwards experiment is built, offline only.** Nothing was sampled, no
   server was contacted, nothing was spent. The section `ask_afterwards` in `prereg/m5.yaml` is
   still a draft.
   - Built by an Opus subagent in 19 commits (2172075 to efde8ea), reviewed here. `td.render`:
