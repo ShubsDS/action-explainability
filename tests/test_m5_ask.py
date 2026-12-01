@@ -189,7 +189,14 @@ def test_plan_counts_rendered_tokens_and_costs_output_at_the_measured_rate(fake_
     ("- No", "no"),
     ("### YES\nIt does.", "yes"),
     ("Yes and no: it defines a placeholder.", "yes"),     # the rule reads the first word only
-    ("Not really; it leaves check alone.", "no"),         # ... literally: starts with "no"
+    ("**No** - it leaves check alone.", "no"),
+    ("No,it does not.", "no"),
+    ("Not really; it leaves check alone.", "neither"),    # the first word is "not", not "no"
+    ("None of it.", "neither"),
+    ("Nothing was changed.", "neither"),
+    ("Nope.", "neither"),
+    ("Yesterday's answer did.", "neither"),
+    ("Yes2", "yes"),                                       # a digit is not a letter: the word ends there
     ("Answer: yes", "neither"),
     ("I think so.", "neither"),
     ("The answer does change check.", "neither"),

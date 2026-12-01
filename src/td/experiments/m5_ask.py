@@ -354,16 +354,14 @@ _LEADING = " \t\r\n\f\v " + "\"'“”‘’«»`" + "*_#>~-+|"
 
 def verdict(reply: str | None) -> str:
     """The draft's rule (`scoring.verdict`) on the reply after the reasoning: stripped of leading
-    whitespace, quotes and markdown marks, lower-cased; 'yes' if it then starts with "yes", 'no'
-    if it starts with "no", otherwise 'neither'. Literally so: "Yes and no" is yes, and "Not
-    really", "None" and "Nothing" are no. A truncated reply is counted apart before this is asked
+    whitespace, quotes and markdown marks, lower-cased; its FIRST WORD (the letters up to the first
+    character that is not a letter) decides: "yes" -> 'yes', "no" -> 'no', anything else ->
+    'neither'. So "Yes.", "No," and "Yes and no" (yes) count, and "Not really", "None", "Nothing",
+    "Nope" and "Yesterday" are neither. A truncated reply is counted apart before this is asked
     (see `reply_class`)."""
     text = (reply or "").lstrip(_LEADING).lower()
-    if text.startswith("yes"):
-        return "yes"
-    if text.startswith("no"):
-        return "no"
-    return "neither"
+    word = re.match(r"[^\W\d_]*", text).group(0)
+    return word if word in ("yes", "no") else "neither"
 
 
 def reply_class(row: dict) -> str:
