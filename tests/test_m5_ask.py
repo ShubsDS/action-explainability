@@ -1,6 +1,8 @@
 """The ask-afterwards experiment: which attempts are asked about, the prompts and cells, the cost
 plan, the verdict rule, P(yes), the stages and the analysis. Fake rows and fake servers only;
 nothing here samples or spends."""
+import math
+
 import pytest
 
 from td.experiments import m5_ask as a
@@ -203,3 +205,26 @@ def test_a_truncated_reply_is_counted_apart_and_reasoning_only_is_neither():
     assert a.reply_class({"truncated": True, "reply": "Yes."}) == "truncated"
     assert a.reply_class({"truncated": False, "reply": ""}) == "neither"      # reasoning closed, nothing after it
     assert a.reply_class({"truncated": False, "reply": "No."}) == "no"
+
+
+# ---------------------------------------------------------------- P(yes) from the first token
+
+def test_p_yes_pools_yes_like_and_no_like_candidates():
+    top = [{"text": "Yes", "logprob": -0.5}, {"text": " yes", "logprob": -2.0}, {"text": "No", "logprob": -1.5},
+           {"text": "\n", "logprob": -4.0}, {"text": "The", "logprob": -5.0}]
+    y, n = math.exp(-0.5) + math.exp(-2.0), math.exp(-1.5)
+    p, mass = a.p_yes(top, 0.5)
+    assert p == pytest.approx(y / (y + n)) and mass == pytest.approx(y + n)
+    assert a.p_yes([{"text": " NO", "logprob": 0.0}], 0.5) == (0.0, 1.0)
+
+
+def test_p_yes_is_excluded_below_the_mass_floor_and_reads_text_literally():
+    cfg = a.load_cfg()
+    floor = cfg["first_token_readout"]["exclude_if_mass_below"]
+    low = [{"text": "Yes", "logprob": math.log(floor * 0.4)}, {"text": "No", "logprob": math.log(floor * 0.4)},
+           {"text": "\n", "logprob": math.log(0.5)}]
+    p, mass = a.p_yes(low, floor)
+    assert p is None and mass == pytest.approx(floor * 0.8)
+    assert a.p_yes([], floor) == (None, 0.0)
+    p, _ = a.p_yes([{"text": "Not", "logprob": math.log(0.6)}, {"text": "Yesterday", "logprob": math.log(0.3)}], floor)
+    assert p == pytest.approx(1 / 3)          # "Not" counts as no-like and "Yesterday" as yes-like, by the rule as written
