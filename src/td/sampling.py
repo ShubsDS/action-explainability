@@ -52,9 +52,14 @@ class SampleSpec:
 
 
 class Sampler:
+    # A subclass that stores something other than a coding attempt (a reply to a follow-up
+    # question, td.experiments.m5_ask) sets this False: it grades nothing, so needs no Docker.
+    grades = True
+
     def __init__(self, ckpt: Checkpoint, budget: cost.Budget, store_name: str, *,
                  concurrency: int | None = None, client=None):
-        grading.require_docker()  # fail before paying for anything
+        if self.grades:
+            grading.require_docker()  # fail before paying for anything
         render.renderer()         # load the tokenizer now, not inside the event loop while samples are in flight
         self.ckpt = ckpt
         self.self_hosted = vllm_client.is_vllm(ckpt.model_path)
