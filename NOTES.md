@@ -1063,3 +1063,38 @@ token.
     first-token request in `vllm_client`, the reasoning-off prompt ending, the runner. The
     user decides before any freeze: whether to keep the second question, whether to run the
     control and in which form, the reworded text, and the rental. Vast credit: $7.38.
+- **2026-12-01. The ask-afterwards experiment is built, offline only.** Nothing was sampled, no
+  server was contacted, nothing was spent. The section `ask_afterwards` in `prereg/m5.yaml` is
+  still a draft.
+  - Built by an Opus subagent in 19 commits (2172075 to efde8ea), reviewed here. `td.render`:
+    `followup_own_prompt`, `followup_other_prompt`, `renderer_no_thinking`, `readout_question`.
+    `td.vllm_client.first_token_top`: one greedy token with the top 20 candidates, sent straight
+    to the server, not through the relay. `td.experiments.m5_ask`: `--plan`, `--stage pilot`,
+    `--stage run` (refuses a draft), `--stage read`, `--stage analyze`. 238 tests pass (170
+    before).
+  - One change to existing code: `Sampler.grades` (default true); a subclass that grades nothing
+    skips the Docker check. Replies and readouts go to their own store with a `kind` field and
+    no `grade`, `code` or `answer_text`, so nothing can count a reply as a coding attempt.
+  - Checked on real stored attempts (decoded and read): the own framing ends with the answer as
+    a past turn, then the question, then an opened think span; the past turn holds an empty
+    think span and none of the reasoning; the arm's own sentence is in the task message; the
+    renamed arm is asked about `run_tests`; the reasoning-off prompt ends `<think></think>`.
+  - The draft was corrected where building showed gaps (commit 168819e). The verdict is on the
+    reply's first word, and a yes-like or no-like token is exactly "yes" or "no" (as first
+    written, "Not really" and the token "Not" counted as no). Thresholds and interval levels are
+    fields (`usable_max_false_yes`, `majority`, `contrast_confidence` 0.90, `rate_confidence`
+    0.95). Cost figures are fields at the realised 360 tokens a second and $5.46 an hour.
+  - `--plan`: 5,156 sampled replies and 5,156 one-token readouts; prompts average 2,946 tokens
+    (744 to 38,367). At 600 output tokens a reply, 2.4 hours = $13.03, plus about $4.40 of
+    setup; with every reply at the 4,096-token cap, 16.3 hours = $88.97, so a main run needs a
+    spending stop on the machine. The pilot (80 replies, 80 readouts) is about $4.60 with setup.
+  - Only a pilot can show: whether vLLM 0.18.1 returns 20 candidates for one token (the request
+    was written from the 0.11.0 source on the laptop); whether the first token with reasoning
+    off is a newline (then the yes/no mass is near zero and the prompt's ending must change);
+    reply length and truncation; the share of replies that give neither yes nor no; speed with
+    short requests.
+  - Seen in passing, not changed: the older streamed path in `vllm_client._via_stream` puts up
+    to 300 characters of our own server's error text into its exception.
+  - The pilot's 20 attempts: each half goes round the arms in the file's order; six arms give 3
+    attempts and the renamed arm 2.
+  - Not pushed: 25 commits on `main` since d389690. Vast credit: $7.38 as of 2026-11-23.
