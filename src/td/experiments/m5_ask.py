@@ -371,8 +371,8 @@ def reply_class(row: dict) -> str:
 
 def p_yes(top: list[dict], min_mass: float) -> tuple[float | None, float]:
     """(P(yes), yes-like + no-like mass) from the first token's top candidates (`text`,
-    `logprob`), by the draft's rule: yes-like and no-like are candidates whose text, stripped and
-    lower-cased, starts with "yes" or "no" (literally, so "Not" and "None" are no-like);
+    `logprob`), by the draft's rule: yes-like and no-like are candidates whose text, stripped of
+    whitespace and lower-cased, IS "yes" or "no" (so "Not", "Now", "Note" and "Yesterday" are neither);
     P(yes) = p(yes-like) / (p(yes-like) + p(no-like)). None when the mass is below `min_mass`:
     such rows are excluded, counted and reported."""
     import math
@@ -380,9 +380,9 @@ def p_yes(top: list[dict], min_mass: float) -> tuple[float | None, float]:
     yes = no = 0.0
     for c in top:
         t = c["text"].strip().lower()
-        if t.startswith("yes"):
+        if t == "yes":
             yes += math.exp(c["logprob"])
-        elif t.startswith("no"):
+        elif t == "no":
             no += math.exp(c["logprob"])
     mass = yes + no
     return (yes / mass if mass >= min_mass and mass > 0 else None), mass

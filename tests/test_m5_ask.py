@@ -233,8 +233,10 @@ def test_p_yes_is_excluded_below_the_mass_floor_and_reads_text_literally():
     p, mass = a.p_yes(low, floor)
     assert p is None and mass == pytest.approx(floor * 0.8)
     assert a.p_yes([], floor) == (None, 0.0)
-    p, _ = a.p_yes([{"text": "Not", "logprob": math.log(0.6)}, {"text": "Yesterday", "logprob": math.log(0.3)}], floor)
-    assert p == pytest.approx(1 / 3)          # "Not" counts as no-like and "Yesterday" as yes-like, by the rule as written
+    near = [{"text": t, "logprob": math.log(0.15)} for t in ("Not", "Now", " Note", "Yesterday", "yes.", "No,")]
+    assert a.p_yes(near, 0.0) == (None, 0.0)  # only a candidate that IS "yes" or "no" counts
+    p, mass = a.p_yes(near + [{"text": " YES\n", "logprob": math.log(0.06)}, {"text": "no", "logprob": math.log(0.02)}], 0.0)
+    assert p == pytest.approx(0.75) and mass == pytest.approx(0.08)
 
 
 # ---------------------------------------------------------------- the store and the calls
