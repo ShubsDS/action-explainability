@@ -281,8 +281,10 @@ def _heldout(task_id: str) -> bool:
 
 
 def concurrency() -> int:
-    """Calls in flight: the same setting the sampler uses for our own server."""
-    return int(os.environ.get("TD_VLLM_CONCURRENCY", "32"))
+    """First-token readouts in flight. These go straight to the server over the tunnel, so they
+    have their own setting: TD_VLLM_CONCURRENCY is how many replies are handed to the machine's
+    queue at once (2,000 in a main run), far more than the tunnel should carry as open requests."""
+    return int(os.environ.get("TD_VLLM_READOUT_CONCURRENCY", "32"))
 
 
 async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplyStore, client) -> collections.Counter:
