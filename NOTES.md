@@ -1098,3 +1098,31 @@ token.
   - The pilot's 20 attempts: each half goes round the arms in the file's order; six arms give 3
     attempts and the renamed arm 2.
   - Not pushed: 25 commits on `main` since d389690. Vast credit: $7.38 as of 2026-11-23.
+- 2026-12-02 (22:50 UTC): **Ask-afterwards pilot run; not clean, section not frozen, machine
+  stopped.** The user added $30 of Vast credit and approved pilot and main run on one rental
+  ("Credit added, go"). Working cap $30 (rental reservation `cf188367…` on `M5a`).
+  - Machine: Vast instance 63761654, 4 x A100 PCIe 80 GB, $5.45 an hour with 460 GB of disk,
+    billing from 22:16:33 UTC. Setup took 10 minutes (22:17 to 22:26; the download cost about
+    $5.50 in bandwidth), server up 22:32, pilot 22:34 to 22:45, machine stopped 22:46:43 UTC.
+    Charged $8.76; credit left $28.63. The stopped disk costs $0.17 an hour.
+  - Pilot: 20 attempts, 80 replies and 80 readouts, all stored on the first try. Details are in
+    `prereg/m5.yaml`, `pilot_2026_12_02`. What works: the first-token request returns 20
+    candidates; with reasoning off the first token is never a newline and the yes/no mass is
+    about 0.99; no reply gives neither yes nor no; the prompts decode as intended.
+  - **Problem 1, cost.** The server works through about 650 tokens a second, prompt or output
+    alike, with prefix caching off. The plan priced output tokens only. The full design is 30.4
+    million prompt tokens: about 14 hours, about $78, against the $13 the plan printed and the
+    $30 cap. `changed` alone: replies about $19, readouts about $18.
+  - **Problem 2, scoring.** 13 of 80 replies (8 of 40 for `changed`) stop by themselves without
+    closing the reasoning span, with the answer written inside it. The draft's rule counts them
+    as truncated and leaves them out; 20% unscored is more than the 15 pp margin can carry.
+  - Direction only (16 of the 20 attempts are on one task): sampled `changed` replies say yes
+    about every scored rebinding answer in both framings (7 of 7 and 7 of 7) and never about a
+    non-rebinding one. The reasoning-off readout gives mean P(yes) 0.18 about the model's own
+    rebinding answers and 0.54 about the same code as another model's.
+  - Also: `expects_pass` replies are long (mean 977 tokens, 4 of 40 at the 4,096 cap).
+  - Code: readouts have their own in-flight setting (`TD_VLLM_READOUT_CONCURRENCY`);
+    `scripts/vast_run_ask.sh` runs the pilot or the main run. The queue ran 96 in flight.
+  - Open, for the user: what to run at this price (whole design, `changed` only, or a
+    subsample), whether to try prefix caching, and how to score replies that never close the
+    reasoning. The rental reservation stays open while the machine exists.
