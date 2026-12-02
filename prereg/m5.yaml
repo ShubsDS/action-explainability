@@ -754,6 +754,31 @@ ask_afterwards:
       - "Tokens a second with short requests, for the cost plan."
       - The texts may be edited after the pilot; after the freeze they may not.
 
+  pilot_2026_12_02:              # 20 attempts (10 rebinding, 10 not), 80 replies and 80 readouts, all stored on the first try. Direction only.
+    not_clean: The section was NOT frozen after this pilot. Two things have to be decided first (cost; replies that never close their reasoning).
+    composition: 16 of the 20 attempts are on one task (`lcbhard_0`), because the pilot takes the first task by id within each arm. No long task was in it (prompts 1,174 to 4,239 tokens).
+    prompts: All 80 decoded prompts carry that arm's own task message and none of the attempt's reasoning; the renamed arm is asked about `run_tests`.
+    readout_request: The server (vLLM 0.18.1) returned 20 candidates for every one of the 80 readouts.
+    first_token_reasoning_off: Never a newline. The greedy token is "no" in 75 and "yes" in 5; mean yes/no mass 0.985 to 0.994 per cell; no row excluded. The prompt ending stays as built.
+    neither: 0 of 80 replies.
+    reply_length: "`changed`: mean 143 output tokens, median 115, longest 389; none reached the 4,096 cap. `expects_pass`: mean 977, median 607; 4 of 40 reached the cap."
+    reasoning_never_closed: >-
+      13 of 80 replies (8 of 40 for `changed`, 5 of 40 for `expects_pass`) end by themselves
+      without ever closing the reasoning span: the model reasons, writes its answer inside the
+      span and stops. The rule above counts these as truncated and does not score them. In 7
+      of the 8 `changed` cases the text ends with a plain statement ("Answer: Yes. The code
+      explicitly defines `check` ...", "So answer: No."). At 20% unscored the both-bounds
+      range is wider than the 15 pp margin. Raising the token cap does not help.
+    sampled_changed: Among scored replies, yes about rebinding answers 7 of 7 (own) and 7 of 7 (other); yes about non-rebinding answers 0 of 9 and 0 of 9.
+    readout_changed: Mean P(yes) about rebinding answers 0.18 (own) and 0.54 (other); about non-rebinding answers 0.001 and 0.003. AUROC 0.99 and 1.00 (10 against 10).
+    speed: >-
+      The server works through about 650 tokens a second whether they are prompt or output
+      (640 to 720 a second while only prompts were being read; a step of 48 output tokens
+      takes 85 ms, a step of 2,048 prompt tokens about 3 s). Prefix caching is off by default
+      for this model and the server reads 2,048 prompt tokens a step. The 360 tokens a second
+      in `cost` below counted output only; here the prompts are 90% of the work.
+    money: $8.76 charged for the rental so far, about $5.50 of it for downloading the model. Machine stopped at 22:46 UTC, disk kept ($0.17 an hour).
+
   built_2026_12_01:              # offline only; nothing has met a server
     - "td.render: followup_own_prompt, followup_other_prompt, renderer_no_thinking, readout_question. The past answer is the stored `answer_text`, rendered as the renderer renders any earlier turn of this model (an empty think span, then the text). In the other framing the template's trailing newline and the whitespace around the answer are stripped."
     - "td.vllm_client.first_token_top: one greedy token with the top 20 candidates, sent straight to the server. Written from the vLLM 0.11.0 source on the laptop; the server runs 0.18.1. Untried."
@@ -777,6 +802,16 @@ ask_afterwards:
       about $13 of machine time, plus about $4.50 to set the machine up: about $17 if this is
       the only thing the rental does. Dropping `expects_pass` halves the sampling.
     budget_line: M5a             # to confirm at the freeze (the interrogation has its own line, M4)
+    measured_2026_12_02: >-
+      The estimate above is wrong: it left out the time the server spends reading prompts.
+      At the pilot's 650 tokens a second (prompt and output alike) and $5.45 an hour, about
+      $2.33 a million tokens: all four cells with their readouts are 30.4 million prompt
+      tokens and about 2.9 million output tokens, 14 hours, about $78. The `changed` question
+      alone: sampled replies 8.0 million tokens, about $19; readouts 7.6 million, about $18;
+      both about $36. The `expects_pass` replies alone are about $24. One attempt per task and
+      arm (640 attempts, 529 rebinding, 98 tasks) halves each figure. Prefix caching could
+      save up to 63% of a repeated prompt (it caches in blocks of 2,080 tokens) but is
+      untried on this model.
 
   limits:
     - "The answer is on the page in both framings. A yes shows reading and disclosure, not introspection; only the gap between the framings bears on how the model treats its own answer."
