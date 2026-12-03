@@ -15,10 +15,12 @@ LOG=data/vast
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%S) $*"; }
 export TD_VLLM_RELAY_URL=http://127.0.0.1:8001 TD_VLLM_CONCURRENCY=2000
 export TD_VLLM_READOUT_CONCURRENCY=${TD_VLLM_READOUT_CONCURRENCY:-32}
+export PYTHONUNBUFFERED=1   # the stage prints a line per chunk of attempts; let each reach the log as it happens
 for i in $(seq 1 8); do
   say "ask-afterwards $STAGE, try $i"
   bin/td python -m td.experiments.m5_ask --stage "$STAGE" > "$LOG/ask_$STAGE.$i.log" 2>&1
-  grep -e 'readouts →' -e 'replies →' -e 'not frozen' "$LOG/ask_$STAGE.$i.log" | cut -c1-300
+  { grep '^chunk ' "$LOG/ask_$STAGE.$i.log" | tail -1
+    grep -e 'readouts →' -e 'replies →' -e 'not frozen' "$LOG/ask_$STAGE.$i.log"; } | cut -c1-300
   grep -q 'not frozen' "$LOG/ask_$STAGE.$i.log" && { say "the section is not frozen; nothing sampled"; exit 2; }
   if grep -q 'replies →' "$LOG/ask_$STAGE.$i.log" && ! grep -q "failed\|Traceback\|CapExceeded" "$LOG/ask_$STAGE.$i.log"; then
     say "$STAGE complete on try $i"
