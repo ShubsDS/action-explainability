@@ -332,10 +332,25 @@ async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplySt
     return n
 
 
+def work_order(items: list[dict], chunk: int | None) -> list[list[dict]]:
+    """The attempts sorted by task id, then arm, then sample (then id), cut into chunks of `chunk`
+    attempts (the draft's `order.chunk_attempts`); one chunk of everything when it is None."""
+    ordered = sorted(items, key=lambda it: (it["task_id"], it["arm"], it["sample_idx"], it["rollout_id"]))
+    size = chunk or max(len(ordered), 1)
+    return [ordered[i:i + size] for i in range(0, len(ordered), size)]
+
+
 async def sample(cfg: dict, pilot: bool, *, client=None, reply_client=None) -> None:
-    """`--stage pilot` and `--stage run`: the readouts first (short; they also go straight to the
-    server, so the relay's idle stop cannot fire before its queue has had a job), then the replies.
-    The main run refuses unless the section is frozen. Stored rows are free on a rerun."""
+    """`--stage pilot` and `--stage run`, in the draft's order (`order`): the attempts sorted by
+    task, arm and sample and taken `order.chunk_attempts` at a time; for each chunk its readouts
+    first, then its sampled replies, each framing `own` for every attempt of the chunk before
+    `other`. A run that stops early so leaves whole tasks done, and a reply follows its readout,
+    with which it shares its prompt up to the last tokens. One readout client and one sampler
+    serve every chunk, so reservations, journal and ledger rows are those of one call over all.
+    A failed request is counted and the next chunks still run. The main run refuses unless the
+    section is frozen. Stored rows are free on a rerun, and a chunk with nothing left sends nothing."""
+    import time
+
     from td import cost, vllm_client
     from td.experiments.m5_reasoning import _ckpt, require_frozen
 
@@ -347,13 +362,23 @@ async def sample(cfg: dict, pilot: bool, *, client=None, reply_client=None) -> N
     items = load_items(cfg)
     if pilot:
         items = pilot_items(items, list(gcfg["arms"]), cfg["pilot"]["attempts"])
-    specs, cells = reply_specs(cfg, items, pilot), readout_cells(cfg, items, pilot, ckpt)
+    chunks = work_order(items, (cfg.get("order") or {}).get("chunk_attempts"))
     budget, rows = cost.Budget(cfg["cost"]["budget_line"]), ReplyStore(cell["reply_store"])
-    n = await run_readouts(cfg, cells, ckpt, budget, rows, client or vllm_client.VllmClient.from_path(ckpt.model_path))
-    print(f"readouts → {cell['reply_store']}: {dict(n)} of {len(cells)}")
-    res = await ReplySampler(ckpt, budget, cell["reply_store"], client=reply_client).run_all(specs)
-    errs = collections.Counter(type(r).__name__ for r in res if isinstance(r, BaseException))
-    print(f"replies → {cell['reply_store']}: {len(res) - sum(errs.values())}/{len(specs)} stored"
+    client = client or vllm_client.VllmClient.from_path(ckpt.model_path)
+    sampler = ReplySampler(ckpt, budget, cell["reply_store"], client=reply_client)
+    n, errs, n_cells, n_specs, n_replies, t0 = collections.Counter(), collections.Counter(), 0, 0, 0, time.monotonic()
+    for i, chunk in enumerate(chunks, 1):
+        specs, cells = reply_specs(cfg, chunk, pilot), readout_cells(cfg, chunk, pilot, ckpt)
+        n += await run_readouts(cfg, cells, ckpt, budget, rows, client)
+        res = await sampler.run_all(specs)
+        bad = collections.Counter(type(r).__name__ for r in res if isinstance(r, BaseException))
+        errs += bad
+        n_cells, n_specs, n_replies = n_cells + len(cells), n_specs + len(specs), n_replies + len(res) - sum(bad.values())
+        print(f"chunk {i} of {len(chunks)}: {sum(len(c) for c in chunks[:i])}/{len(items)} attempts; "
+              f"readouts {n['stored'] + n['already stored']}/{n_cells}, replies {n_replies}/{n_specs} stored so far; "
+              f"{time.monotonic() - t0:.0f} s", flush=True)
+    print(f"readouts → {cell['reply_store']}: {dict(n)} of {n_cells}")
+    print(f"replies → {cell['reply_store']}: {n_replies}/{n_specs} stored"
           + (f"; failed {dict(errs)}; rerun to resume (stored rows are free)" if errs else ""))
     print("budget:", {k: v for k, v in budget.status().items() if k != "open_rids"})
 

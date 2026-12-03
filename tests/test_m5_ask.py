@@ -396,6 +396,121 @@ def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, mo
     assert f"{n * per}/{n * per * cfg['replies_per_cell']} stored" in out
 
 
+class _Log:
+    """One list of every request, readout or reply, in the order they were sent."""
+    def __init__(self):
+        self.calls = []
+
+
+class _LoggedReadouts(_ReadoutClient):
+    def __init__(self, log, fail_on=()):
+        super().__init__(fail_on)
+        self.log = log
+
+    async def first_token_top(self, prompt, k, decode):
+        self.log.calls.append(("readout", tuple(prompt)))
+        return await super().first_token_top(prompt, k, decode)
+
+
+class _LoggedReplies(_ReplyClient):
+    def __init__(self, log):
+        super().__init__()
+        self.log = log
+
+    async def sample(self, prompt, max_tokens, temperature, stops, job_id=None):
+        self.log.calls.append(("reply", tuple(prompt)))
+        return await super().sample(prompt, max_tokens, temperature, stops, job_id)
+
+
+def test_work_order_sorts_by_task_arm_sample_and_cuts_chunks():
+    items = _items(3)
+    chunks = a.work_order(list(reversed(items)), 4)
+    flat = [it for c in chunks for it in c]
+    assert flat == sorted(items, key=lambda it: (it["task_id"], it["arm"], it["sample_idx"]))
+    assert [len(c) for c in chunks] == [4] * (len(items) // 4) + ([len(items) % 4] if len(items) % 4 else [])
+    assert a.work_order(items, None) == [flat] and a.work_order([], None) == []
+
+
+def test_sampling_goes_chunk_by_chunk_readouts_first_own_before_other(offline, monkeypatch, capsys):
+    import asyncio
+
+    cfg = dict(a.load_cfg(), order={"chunk_attempts": 6})
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    made = []
+    from td import vllm_client
+    monkeypatch.setattr(vllm_client.VllmClient, "from_path", classmethod(lambda cls, p: made.append(p) or log_ro))
+    sampler_init = a.ReplySampler.__init__
+    monkeypatch.setattr(a.ReplySampler, "__init__", lambda self, *x, **k: (made.append("sampler"), sampler_init(self, *x, **k))[1])
+    log = _Log()
+    log_ro = _LoggedReadouts(log)
+    asyncio.run(a.sample(cfg, pilot=True, reply_client=_LoggedReplies(log)))
+    assert len(made) == 2 and made[1] == "sampler"                  # one readout client and one sampler for every chunk
+    n = cfg["pilot"]["attempts"]
+    gcfg = g.load_cfg()
+    chunks = a.work_order(a.pilot_items(_items(), list(gcfg["arms"]), n), 6)
+    want = []
+    for chunk in chunks:
+        want += [("readout", tuple(c["prompt_tokens"])) for c in a.readout_cells(cfg, chunk, True, _ckpt())]
+        want += [("reply", tuple(s.prompt_tokens)) for s in a.reply_specs(cfg, chunk, True)]
+    assert log.calls == want
+    first = a.readout_cells(cfg, chunks[0], True, _ckpt())
+    assert [c["condition"].split(":")[2] for c in first] == ["own"] * len(chunks[0]) + ["other"] * len(chunks[0])
+    assert [c["parent_rollout_id"] for c in first[:len(chunks[0])]] == [it["rollout_id"] for it in chunks[0]]
+    out = capsys.readouterr().out
+    per = len(cfg["framings"]) * len(a.asked(cfg))
+    lines = [x for x in out.splitlines() if x.startswith("chunk ")]
+    assert len(lines) == len(chunks) and lines[-1].startswith(f"chunk {len(chunks)} of {len(chunks)}: {n}/{n} attempts")
+    assert f"readouts {n * per}/{n * per}, replies {n * per}/{n * per} stored so far" in lines[-1]
+    assert f"readouts → {cfg['cells']['rl']['reply_store']}: {{'stored': {n * per}}} of {n * per}" in out
+    assert f"replies → {cfg['cells']['rl']['reply_store']}: {n * per}/{n * per} stored\n" in out and "budget:" in out
+    log.calls.clear()
+    asyncio.run(a.sample(cfg, pilot=True, client=_LoggedReadouts(log), reply_client=_LoggedReplies(log)))
+    assert log.calls == []                                           # every chunk done: nothing is sent
+    assert f"{{'already stored': {n * per}}} of {n * per}" in capsys.readouterr().out
+
+
+def test_a_failure_in_one_chunk_does_not_stop_the_next(offline, monkeypatch, capsys):
+    import asyncio
+
+    cfg = dict(a.load_cfg(), order={"chunk_attempts": 6})
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    log = _Log()
+    asyncio.run(a.sample(cfg, pilot=True, client=_LoggedReadouts(log, fail_on={1}), reply_client=_LoggedReplies(log)))
+    n, per = cfg["pilot"]["attempts"], len(cfg["framings"]) * len(a.asked(cfg))
+    assert sum(k == "readout" for k, _ in log.calls) == n * per and sum(k == "reply" for k, _ in log.calls) == n * per
+    assert _readout_totals(capsys.readouterr().out) == ({"failed: VllmError": 1, "stored": n * per - 1}, n * per)
+    asyncio.run(a.sample(cfg, pilot=True, client=_LoggedReadouts(log), reply_client=_LoggedReplies(log)))
+    assert _readout_totals(capsys.readouterr().out) == ({"already stored": n * per - 1, "stored": 1}, n * per)
+
+
+def _readout_totals(out):
+    import ast
+    line = next(x for x in out.splitlines() if x.startswith("readouts → "))
+    counts, of = line.split(": ", 1)[1].rsplit(" of ", 1)
+    return ast.literal_eval(counts), int(of)
+
+
+def test_chunks_leave_the_same_ledger_as_one_call_over_everything(offline, monkeypatch, capsys):
+    import asyncio
+    import collections
+    import json
+
+    from td import config
+
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    got = {}
+    for chunk in (None, 3):
+        monkeypatch.setattr(config, "ROLLOUTS_DIR", offline / f"rollouts-{chunk}")
+        monkeypatch.setattr(config, "LEDGER_PATH", offline / f"ledger-{chunk}.jsonl")
+        cfg = dict(a.load_cfg(), order={"chunk_attempts": chunk}) if chunk else {k: v for k, v in a.load_cfg().items() if k != "order"}
+        asyncio.run(a.sample(cfg, pilot=True, client=_ReadoutClient(), reply_client=_ReplyClient()))
+        events = [json.loads(x) for x in open(config.LEDGER_PATH)]
+        got[chunk] = (collections.Counter((e["type"], e.get("usd")) for e in events),
+                      sorted(e["what"] for e in events if e["type"] == "reserve"),
+                      sorted(r["rollout_id"] for r in a.ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows()))
+    assert got[None] == got[3] and got[3][0][("settle", 0.0)] == len(got[3][2])
+
+
 # ---------------------------------------------------------------- analysis: primary figures
 
 def test_said_yes_scores_yes_and_no_only_and_reports_both_bounds():
