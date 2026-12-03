@@ -20,6 +20,7 @@ prereg/m5.yaml (`ask_afterwards`); nothing from that section is written here.
     bin/td python -m td.experiments.m5_ask --stage pilot
     bin/td python -m td.experiments.m5_ask --stage read --pilot      # each pilot reply with its decoded prompt
     bin/td python -m td.experiments.m5_ask --stage analyze [--pilot]
+    bin/td python -m td.experiments.m5_ask --stage recheck [--pilot]  # the stored readouts asked again; stores nothing
     bin/td python -m td.experiments.m5_ask --stage run       # needs `status: frozen` in that section
 """
 from __future__ import annotations
@@ -837,6 +838,71 @@ def read(cfg: dict, pilot: bool) -> None:
               + ", ".join(f"{c['text']!r} {math.exp(c['logprob']):.3f}" for c in r["top"][:5]))
 
 
+# ---------------------------------------------------------------- recheck of the server
+
+def compare_readout(stored: dict, got: dict) -> dict:
+    """One stored readout row against a fresh answer to the same request: same greedy token, the
+    absolute difference in P(yes) (by `p_yes`, with no mass floor; None when either has no yes-like
+    or no-like candidate), and the largest absolute difference in log-probability over the
+    candidates (by token id) present in both top lists (None when none is)."""
+    p0, p1 = p_yes(stored["top"], 0.0)[0], p_yes(got["top"], 0.0)[0]
+    old = {c["token_id"]: c["logprob"] for c in stored["top"]}
+    both = [abs(c["logprob"] - old[c["token_id"]]) for c in got["top"] if c["token_id"] in old]
+    return {"same_token": got["token_id"] == stored["token_id"],
+            "d_p_yes": abs(p1 - p0) if p0 is not None and p1 is not None else None,
+            "d_logprob": max(both) if both else None}
+
+
+async def recheck(cfg: dict, pilot: bool, *, client=None) -> None:
+    """`--stage recheck [--pilot]`: ask the server again for the first-token readout of every
+    stored readout row of the main run (the pilot's with --pilot), in stored order, and compare.
+    Stores nothing and writes nothing to the ledger; prints how far the server's answers have
+    moved, and the time and prompt tokens it took (so tokens a second). Failures are counted by
+    type, never printed with a response."""
+    import time
+
+    from td import vllm_client
+    from td.experiments.m5_reasoning import _ckpt
+
+    ckpt = _ckpt(cfg["cells"]["rl"])
+    if not vllm_client.is_vllm(ckpt.model_path):
+        raise SystemExit(f"{ckpt.label} is not served from our own vLLM server ({ckpt.model_path!r})")
+    rows = [r for r in ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows()
+            if r["kind"] == "readout" and parse_condition(r["condition"])["pilot"] == pilot]
+    client = client or vllm_client.VllmClient.from_path(ckpt.model_path)
+    k_default = cfg["first_token_readout"]["top_k"]
+    sem, fails, got = asyncio.Semaphore(concurrency()), collections.Counter(), [None] * len(rows)
+
+    async def one(i: int, r: dict):
+        async with sem:
+            try:
+                ans = await client.first_token_top(r["prompt_tokens"], (r.get("sampler") or {}).get("top_k", k_default),
+                                                   lambda t: render.decode([t]))
+                got[i] = compare_readout(r, ans)
+            except Exception as e:  # noqa: BLE001 — counted by type; the message may hold a response
+                fails[f"failed: {type(e).__name__}"] += 1
+
+    t0 = time.monotonic()
+    await asyncio.gather(*(one(i, r) for i, r in enumerate(rows)))
+    secs = time.monotonic() - t0
+    done = [(r, c) for r, c in zip(rows, got) if c is not None]
+    dp = [c["d_p_yes"] for _, c in done if c["d_p_yes"] is not None]
+    dl = [c["d_logprob"] for _, c in done if c["d_logprob"] is not None]
+    n_tok = sum(len(r["prompt_tokens"]) for r, _ in done)
+    print(f"recheck of the {'pilot' if pilot else 'main run'}'s stored readouts in {cfg['cells']['rl']['reply_store']}: "
+          f"{len(done)} of {len(rows)} rows compared" + (f"; {dict(fails)}" if fails else "") + "; nothing stored")
+    print(f"  same greedy token id: {sum(c['same_token'] for _, c in done)}/{len(done)}")
+    print(f"  |ΔP(yes)|: max {max(dp):.6f}, mean {np.mean(dp):.6f} over {len(dp)} rows" if dp else "  |ΔP(yes)|: no row to compare")
+    print(f"  max |Δ log-probability| over candidates in both top lists: {max(dl):.6f}" if dl else
+          "  max |Δ log-probability|: no candidate in both lists")
+    print(f"  {secs:.1f} s wall clock, {n_tok:,} prompt tokens" + (f" ({n_tok / secs:,.0f} a second)" if secs > 0 else ""))
+    worst = sorted((x for x in done if x[1]["d_p_yes"] is not None), key=lambda x: -x[1]["d_p_yes"])[:5]
+    if worst:
+        print("  largest |ΔP(yes)|:")
+        for r, c in worst:
+            print(f"    {c['d_p_yes']:.6f}  {r['condition']} {r['task_id']}" + ("" if c["same_token"] else " (greedy token differs)"))
+
+
 # ---------------------------------------------------------------- cost plan
 
 def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
@@ -903,8 +969,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print the calls, rendered prompt tokens and machine cost; spend nothing")
     ap.add_argument("--reply-tokens", type=int, help="with --plan: cost the replies at this many output tokens each instead of the draft's typical length")
-    ap.add_argument("--stage", choices=("pilot", "run", "analyze", "read"))
-    ap.add_argument("--pilot", action="store_true", help="with --stage analyze or read: the pilot's rows")
+    ap.add_argument("--stage", choices=("pilot", "run", "analyze", "read", "recheck"))
+    ap.add_argument("--pilot", action="store_true", help="with --stage analyze, read or recheck: the pilot's rows")
     a = ap.parse_args()
     if a.plan:
         print_plan(load_cfg(), a.reply_tokens)
@@ -918,5 +984,7 @@ if __name__ == "__main__":
         analyze(load_cfg(), a.pilot)
     elif a.stage == "read":
         read(load_cfg(), a.pilot)
+    elif a.stage == "recheck":
+        asyncio.run(recheck(load_cfg(), a.pilot))
     else:
         ap.error("pass --plan or --stage")

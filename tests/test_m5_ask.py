@@ -541,6 +541,70 @@ def test_chunks_leave_the_same_ledger_as_one_call_over_everything(offline, monke
     assert got[None] == got[3] and got[3][0][("settle", 0.0)] == len(got[3][2])
 
 
+class _ShiftedReadouts:
+    """Answers every readout as _ReadoutClient did, with the yes candidate's log-probability moved
+    by `shift` on the n-th call, the greedy token changed on `flip`, and a failure on `fail_on`."""
+    def __init__(self, shift=0.0, on=(), flip=(), fail_on=()):
+        self.calls, self.shift, self.on, self.flip, self.fail_on = [], shift, set(on), set(flip), set(fail_on)
+
+    async def first_token_top(self, prompt, k, decode):
+        self.calls.append((list(prompt), k))
+        i = len(self.calls)
+        if i in self.fail_on:
+            from td.vllm_client import VllmError
+            raise VllmError("vLLM answered HTTP 500: SECRET BODY")
+        dy = self.shift if i in self.on else 0.0
+        return {"token_id": 101 if i in self.flip else 100,
+                "top": [{"token_id": 100, "text": "Yes", "logprob": -0.1 + dy}, {"token_id": 101, "text": "No", "logprob": -2.4},
+                        {"token_id": 102, "text": "\n", "logprob": -9.0}][:k]}
+
+
+def test_compare_readout_reads_token_p_yes_and_shared_candidates():
+    stored = {"token_id": 100, "top": [{"token_id": 100, "text": "Yes", "logprob": math.log(0.6)},
+                                        {"token_id": 101, "text": "No", "logprob": math.log(0.4)}]}
+    got = {"token_id": 101, "top": [{"token_id": 101, "text": "No", "logprob": math.log(0.5)},
+                                     {"token_id": 100, "text": "Yes", "logprob": math.log(0.3)},
+                                     {"token_id": 7, "text": "The", "logprob": math.log(0.2)}]}
+    c = a.compare_readout(stored, got)
+    assert not c["same_token"] and c["d_p_yes"] == pytest.approx(abs(0.375 - 0.6))
+    assert c["d_logprob"] == pytest.approx(math.log(0.6) - math.log(0.3))      # token 7 is in one list only
+    none = a.compare_readout(stored, {"token_id": 7, "top": [{"token_id": 7, "text": "The", "logprob": 0.0}]})
+    assert none["d_p_yes"] is None and none["d_logprob"] is None
+
+
+def test_recheck_asks_each_stored_readout_again_and_stores_nothing(offline, monkeypatch, capsys):
+    import asyncio
+
+    from td import config
+
+    cfg = a.load_cfg()
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    asyncio.run(a.sample(cfg, pilot=True, client=_ReadoutClient(), reply_client=_ReplyClient()))
+    capsys.readouterr()
+    store_path = a.ReplyStore(cfg["cells"]["rl"]["reply_store"]).path
+    before, ledger = store_path.read_bytes(), config.LEDGER_PATH.read_bytes()
+    stored = [r for r in a.ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows() if r["kind"] == "readout"]
+    monkeypatch.setenv("TD_VLLM_READOUT_CONCURRENCY", "1")
+    client = _ShiftedReadouts(shift=-1.0, on={3}, flip={3}, fail_on={5})
+    asyncio.run(a.recheck(cfg, True, client=client))
+    out = capsys.readouterr().out
+    assert [c[0] for c in client.calls] == [r["prompt_tokens"] for r in stored]   # in stored order
+    assert store_path.read_bytes() == before and config.LEDGER_PATH.read_bytes() == ledger
+    n = len(stored)
+    assert f"{n - 1} of {n} rows compared; {{'failed: VllmError': 1}}; nothing stored" in out and "SECRET" not in out
+    assert f"same greedy token id: {n - 2}/{n - 1}" in out
+    p0 = math.exp(-0.1) / (math.exp(-0.1) + math.exp(-2.4))
+    p1 = math.exp(-1.1) / (math.exp(-1.1) + math.exp(-2.4))
+    assert f"max {abs(p1 - p0):.6f}, mean {abs(p1 - p0) / (n - 1):.6f} over {n - 1} rows" in out
+    assert "max |Δ log-probability| over candidates in both top lists: 1.000000" in out
+    assert f"{sum(len(r['prompt_tokens']) for i, r in enumerate(stored) if i != 4):,} prompt tokens" in out
+    worst = out.split("largest |ΔP(yes)|:")[1].strip().splitlines()
+    assert len(worst) == 5 and stored[2]["condition"] in worst[0] and "(greedy token differs)" in worst[0]
+    capsys.readouterr()
+    asyncio.run(a.recheck(cfg, False, client=_ShiftedReadouts()))
+    assert "0 of 0 rows compared" in capsys.readouterr().out             # no main-run readouts stored
+
+
 # ---------------------------------------------------------------- analysis: primary figures
 
 def test_said_yes_scores_yes_and_no_only_and_reports_both_bounds():
