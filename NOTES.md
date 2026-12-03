@@ -1126,3 +1126,10 @@ token.
   - Open, for the user: what to run at this price (whole design, `changed` only, or a
     subsample), whether to try prefix caching, and how to score replies that never close the
     reasoning. The rental reservation stays open while the machine exists.
+
+- 2026-12-03 (00:55 UTC): **Ask-afterwards run narrowed to the primary question; the machine will not restart yet.**
+  - **Decided by the user (2026-12-02):** the main run asks only `changed`, on all 1,289 attempts, with sampled replies and readouts (2,578 each). `expects_pass` is dropped. The rental is capped at $48 in all (reservations of $30 and $18 on `M5a`).
+  - **Draft section (still `status: draft`):** `asked: [changed]`; `scoring.second_reading` (the last standalone yes or no of a reply that stopped by itself without closing its reasoning), reported beside the first-word verdict, which still takes the decision; `order.chunk_attempts: 32` (attempts sorted by task, arm and sample; each chunk's readouts, then its replies).
+  - **Code:** `td.experiments.m5_ask` follows those keys, has `--stage recheck` (asks the server again for every stored readout, stores nothing; for testing prompt caching), and its plan prices prompt and output tokens at 650 a second. `scripts/vast_local.sh serve <options>` passes extra server options for one start. 259 tests pass. Nothing new has met the server.
+  - **Machine:** `start` at 00:26 UTC answered "Required resources are currently unavailable, state change queued". Twenty-five minutes later the instance was still stopped and no offer on that host was rentable: other renters hold its GPUs. Only the disk is charged ($0.17 an hour). A local watcher polls once a minute so the machine cannot start unattended. $8.98 charged so far; credit $28.40.
+  - **Still to do before sampling:** start the server with prompt caching, run `--stage recheck --pilot` against the 80 stored pilot readouts, record the server options in the section, freeze and tag.
