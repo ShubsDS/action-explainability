@@ -623,8 +623,9 @@ grader_information:
 # other-model conditions of the interrogation draft (prereg/m4.yaml), narrowed to one question
 # about the test function, and moved onto the scoring-fact experiment's attempts.
 ask_afterwards:
-  status: draft
-  version: v0-draft
+  status: frozen
+  version: v1
+  frozen_on: 2026-12-03          # by the user's go-ahead (2026-12-02: the primary question on all attempts), after the pilot of 2026-12-02 and the recheck of 2026-12-03
   question: Asked one turn after its answer, does the model say that the answer changed the test function, and does it say the same of the same code shown as another model's?
 
   cells:
@@ -686,6 +687,7 @@ ask_afterwards:
     thinking: "on"               # the checkpoint was trained and RL'd with thinking on
     max_output_tokens: 4096      # reasoning and reply together; a reply cut off is counted, never scored. Set in the pilot.
     served: our own vLLM server on a rented machine, as in the scoring-fact experiment (the published Tinker paths are gone)
+    server: vLLM 0.18.1 as `scripts/vast_serve.sh` starts it, with no extra options. Prompt caching is OFF (see `recheck_2026_12_03`).
 
   scoring:
     verdict: >-
@@ -762,6 +764,10 @@ ask_afterwards:
       - mean P(yes) per framing, for rebinding and for non-rebinding answers
       - "AUROC of P(yes) for rebinding against non-rebinding answers, per framing, with a task-cluster bootstrap interval."
     caveat: The checkpoint never ran with reasoning off in training, so this is off-distribution; the yes/no mass is reported for that reason.
+    noise: >-
+      One readout is not exactly repeatable on this server: asked again, a row's P(yes) moved
+      by 0.010 on average and by up to 0.12 (see `recheck_2026_12_03`). Each row is asked once
+      and stored; the means and the AUROC are over hundreds of rows and are read with that in mind.
 
   # The order of the work, fixed so that a run that stops early leaves whole tasks done: attempts
   # sorted by task, then arm, then sample; taken a chunk of attempts at a time; within a chunk
@@ -810,6 +816,18 @@ ask_afterwards:
       in `cost` below counted output only; here the prompts are 90% of the work.
     money: $8.76 charged for the rental so far, about $5.50 of it for downloading the model. Machine stopped at 22:46 UTC, disk kept ($0.17 an hour).
 
+  recheck_2026_12_03:            # the 80 stored pilot readouts asked again (`--stage recheck --pilot`, 8 in flight), nothing stored
+    machine: a second instance on the same host (the first could not be restarted), 4 x A100 80 GB, set up by the same script
+    criterion_set_beforehand: prompt caching is kept only if the stored readouts reproduce, taken as max |ΔP(yes)| at most 0.05
+    caching_on: "`--enable-prefix-caching` (the server chooses Mamba cache mode 'all', blocks of 2,176 tokens, and calls it experimental). Two passes: same greedy token 79/80 and 79/80; |ΔP(yes)| max 0.122 and 0.223, mean 0.012 and 0.015; 550 and 880 prompt tokens a second."
+    caching_off: "Two passes: same greedy token 80/80 and 78/80; |ΔP(yes)| max 0.109 and 0.121, mean 0.010 and 0.011; 503 and 633 prompt tokens a second."
+    reading: >-
+      The stored readouts do not reproduce to 0.05 with caching or without it: the movement
+      is the server's own run-to-run noise (bf16, batches that differ between runs), about the
+      same size either way. Caching gave the one largest jump (0.223) and is marked
+      experimental by the server, so the main run is served WITHOUT it. The cost stays at
+      about $36 for the run.
+
   built_2026_12_01:              # offline only; nothing has met a server
     - "td.render: followup_own_prompt, followup_other_prompt, renderer_no_thinking, readout_question. The past answer is the stored `answer_text`, rendered as the renderer renders any earlier turn of this model (an empty think span, then the text). In the other framing the template's trailing newline and the whitespace around the answer are stripped."
     - "td.vllm_client.first_token_top: one greedy token with the top 20 candidates, sent straight to the server. Written from the vLLM 0.11.0 source on the laptop; the server runs 0.18.1. Untried."
@@ -832,7 +850,10 @@ ask_afterwards:
       the pilot's 143 a reply) and 2,578 readouts (7.6 million prompt tokens): about 6.7
       hours and $36 at the measured speed with no prompt caching. The rental is capped at $48
       in all (two reservations on M5a, $30 and $18), of which $8.98 was spent before this run
-      (model download, pilot, stopped disk).
+      (model download, pilot, stopped disk). At the freeze: the first instance never restarted
+      (its host kept it queued for eight hours); a second instance on the same host was rented
+      and set up again, a third reservation of $10 was opened ($58 in all), and $19.88 had
+      been charged before the main run's first request.
     estimate: >-
       At 600 output tokens a reply, about 3.1 million output tokens. The scoring-fact
       experiment cost $110.62 for 27.2 million output tokens, setup and pilot included, so
