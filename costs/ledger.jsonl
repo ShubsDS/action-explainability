@@ -99843,3 +99843,4 @@
 {"ts": 1796251488.8834639, "milestone": "M5a", "type": "settle", "rid": "aa790dcf665b48479b3dbe43ddb05d4c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2133, "n_output": 4096}}
 {"ts": 1796251499.184481, "milestone": "M5a", "type": "settle", "rid": "4451f780e5834c72bac04e32a6830a3b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4239, "n_output": 4096}}
 {"ts": 1796251510.760992, "milestone": "M5a", "type": "settle", "rid": "f592d21ea9f34af790c87e3060108da8", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3122, "n_output": 4096}}
+{"ts": 1796256809.092393, "milestone": "M5a", "type": "reserve", "rid": "f405cf0f9cac485286595f391995643c", "usd": 18.0, "what": "rental: rental: vast 4xA100, ask-afterwards main run (primary question, all attempts); added to the first 30"}
