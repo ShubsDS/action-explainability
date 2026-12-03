@@ -868,7 +868,8 @@ def test_read_prints_each_pilot_reply(offline, monkeypatch, capsys):
 
 def test_plan_prints_the_typical_length_and_the_cap_from_the_drafts_cost(tmp_data, fake_render, monkeypatch, capsys):
     cfg = a.load_cfg()
-    c = cfg["cost"]
+    c = {k: v for k, v in cfg["cost"].items() if k != "tokens_per_second_all"}   # without it: output tokens only
+    cfg = dict(cfg, cost=c)
     monkeypatch.setattr(a, "load_items", lambda cfg: _items())
     a.print_plan(cfg)
     out = capsys.readouterr().out
@@ -880,3 +881,22 @@ def test_plan_prints_the_typical_length_and_the_cap_from_the_drafts_cost(tmp_dat
     assert f"{c['tokens_per_second']} output tokens a second and ${c['machine_usd_per_hour']:.2f} an hour" in out
     a.print_plan(cfg, reply_tokens=1234)
     assert "at 1,234 output tokens a reply (--reply-tokens)" in capsys.readouterr().out
+
+
+def test_plan_prices_prompt_and_output_together_when_the_draft_gives_that_rate(tmp_data, fake_render, monkeypatch, capsys):
+    cfg = a.load_cfg()
+    assert cfg["cost"]["tokens_per_second_all"] == 650
+    c = cfg["cost"]
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    a.print_plan(cfg)
+    out = capsys.readouterr().out
+    n = a.plan_counts(cfg, _items(), False, _Ckpt())
+    assert n["replies"] == len(_items()) * len(cfg["framings"]) * len(a.asked(cfg))        # the asked questions only
+    rep = n["reply_prompt_tokens"] + n["replies"] * c["typical_reply_tokens"]
+    ro = n["readout_prompt_tokens"] + n["readouts"]
+    r, o = a.machine_cost(rep, c, setup=False, rate=650), a.machine_cost(ro, c, setup=False, rate=650)
+    t = a.machine_cost(rep + ro, c, setup=False, rate=650)
+    assert "650 tokens a second, prompt and output alike" in out and "output tokens a second" not in out
+    assert (f"replies {rep:,} tokens, {r['hours']:.1f} h = ${r['usd']:.2f}; readouts {ro:,} tokens, {o['hours']:.1f} h = "
+            f"${o['usd']:.2f}; total {t['hours']:.1f} h = ${t['usd']:.2f}") in out
+    assert a.machine_cost(650 * 3600, c, setup=False, rate=650)["hours"] == 1.0

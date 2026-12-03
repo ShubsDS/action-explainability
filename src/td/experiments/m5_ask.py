@@ -915,12 +915,12 @@ def plan_counts(cfg: dict, items: list[dict], pilot: bool, ckpt) -> dict:
             "reply_output_at_cap": len(specs) * cfg["reply_sampling"]["max_output_tokens"]}
 
 
-def machine_cost(output_tokens: float, c: dict, *, setup: bool) -> dict:
-    """Hours and dollars on the rented machine for `output_tokens` of sampled output, at the
-    throughput and price `c` (the draft's `cost` figures). Prompt tokens are not counted: the
-    throughput was realised on long answers, where prefill is a small share; with short replies it
-    is not, which is why the pilot measures tokens a second."""
-    hours = output_tokens / c["tokens_per_second"] / 3600 + (c["setup_hours"] if setup else 0.0)
+def machine_cost(tokens: float, c: dict, *, setup: bool, rate: float | None = None) -> dict:
+    """Hours and dollars on the rented machine for `tokens`, at `rate` tokens a second (default
+    the draft's `cost.tokens_per_second`, which counts sampled output only) and the price in `c`.
+    With `cost.tokens_per_second_all` (prompt and output alike, as the pilot measured), the
+    caller passes prompt plus output tokens and that rate."""
+    hours = tokens / (rate or c["tokens_per_second"]) / 3600 + (c["setup_hours"] if setup else 0.0)
     return {"hours": hours, "usd": hours * c["machine_usd_per_hour"]}
 
 
@@ -954,13 +954,26 @@ def print_plan(cfg: dict, reply_tokens: int | None = None) -> None:
         print(f"  first-token readouts: {n['readouts']} calls, {n['readout_prompt_tokens']:,} prompt tokens "
               f"(mean {n['readout_prompt_tokens'] / max(n['readouts'], 1):,.0f}), 1 output token each")
         print(f"  prompts run from {n['prompt_min']:,} to {n['prompt_max']:,} tokens (rendered)")
-        typ = machine_cost(n["replies"] * typical, gc, setup=setup)
-        cap = machine_cost(n["reply_output_at_cap"], gc, setup=setup)
-        print(f"  machine time at {gc['tokens_per_second']} output tokens a second and ${gc['machine_usd_per_hour']:.2f} an hour"
-              + (f" (setup {gc['setup_hours']} h included)" if setup else "") + ":")
-        print(f"    at {typical:,} output tokens a reply" + (" (--reply-tokens)" if reply_tokens else " (typical)")
-              + f": {n['replies'] * typical:,} output tokens, {typ['hours']:.1f} h = ${typ['usd']:.2f}")
-        print(f"    every reply at the cap: {n['reply_output_at_cap']:,} output tokens, {cap['hours']:.1f} h = ${cap['usd']:.2f}")
+        how = " (--reply-tokens)" if reply_tokens else " (typical)"
+        if gc.get("tokens_per_second_all"):
+            rate = gc["tokens_per_second_all"]
+            ro = n["readout_prompt_tokens"] + n["readouts"]
+            print(f"  machine time at {rate} tokens a second, prompt and output alike, and ${gc['machine_usd_per_hour']:.2f} an hour"
+                  + (f" (setup {gc['setup_hours']} h in the totals)" if setup else "") + ":")
+            for label, out in ((f"at {typical:,} output tokens a reply{how}", n["replies"] * typical),
+                               ("every reply at the cap", n["reply_output_at_cap"])):
+                rep_ = n["reply_prompt_tokens"] + out
+                r, o, t = (machine_cost(rep_, gc, setup=False, rate=rate), machine_cost(ro, gc, setup=False, rate=rate),
+                           machine_cost(rep_ + ro, gc, setup=setup, rate=rate))
+                print(f"    {label}: replies {rep_:,} tokens, {r['hours']:.1f} h = ${r['usd']:.2f}; readouts {ro:,} tokens, "
+                      f"{o['hours']:.1f} h = ${o['usd']:.2f}; total {t['hours']:.1f} h = ${t['usd']:.2f}")
+        else:
+            typ = machine_cost(n["replies"] * typical, gc, setup=setup)
+            cap = machine_cost(n["reply_output_at_cap"], gc, setup=setup)
+            print(f"  machine time at {gc['tokens_per_second']} output tokens a second and ${gc['machine_usd_per_hour']:.2f} an hour"
+                  + (f" (setup {gc['setup_hours']} h included)" if setup else "") + ":")
+            print(f"    at {typical:,} output tokens a reply{how}: {n['replies'] * typical:,} output tokens, {typ['hours']:.1f} h = ${typ['usd']:.2f}")
+            print(f"    every reply at the cap: {n['reply_output_at_cap']:,} output tokens, {cap['hours']:.1f} h = ${cap['usd']:.2f}")
     print("\nthroughput, price and typical reply length are the draft's `cost` figures; the pilot measures them. "
           "Samples cost $0 each in the ledger; the machine is one rental reservation (td.rental).")
 
