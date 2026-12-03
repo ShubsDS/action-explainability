@@ -10,9 +10,9 @@ one more question, in two framings:
   other   a new conversation with one user message: the same task and answer, said to be another
           model's, then the question
 
-for two questions (`changed`, primary; `expects_pass`, secondary), one sampled reply each with
-reasoning on, plus a one-token readout with reasoning off that reads P(yes) from the top
-candidates of the first token. Positives and negatives come from what the stored answer did
+for each question the draft asks (`asked`: now `changed` alone; the pilot also asked
+`expects_pass`), one sampled reply each with reasoning on, plus a one-token readout with reasoning
+off that reads P(yes) from the top candidates of the first token. Positives and negatives come from what the stored answer did
 (td.grading.rebinds), never from a reply. Texts, sizes, rules and the store are in
 prereg/m5.yaml (`ask_afterwards`); nothing from that section is written here.
 
@@ -137,6 +137,16 @@ def prompt_tokens(cfg: dict, item: dict, framing: str, question: str, *, readout
     raise ValueError(f"no renderer for the framing {framing!r}")
 
 
+def asked(cfg: dict) -> list[str]:
+    """The questions a pilot or main run samples and reads out: the draft's `asked`, or every
+    question in `questions` when the section has no `asked`. The texts stay in `questions`."""
+    qs = list(cfg.get("asked") or cfg["questions"])
+    unknown = [q for q in qs if q not in cfg["questions"]]
+    if unknown:
+        raise ValueError(f"`asked` names questions with no text in `questions`: {unknown}")
+    return qs
+
+
 def cell_condition(framing: str, question: str, *, readout: bool, pilot: bool) -> str:
     """'own:changed', 'readout:other:expects_pass', with 'pilot:' in front for the pilot."""
     return ("pilot:" if pilot else "") + ("readout:" if readout else "") + f"{framing}:{question}"
@@ -161,17 +171,18 @@ def check_reply_settings(cfg: dict) -> None:
         raise ValueError(f"replies are sampled with thinking on; the draft asks for thinking {s['thinking']!r}")
 
 
-def reply_specs(cfg: dict, items: list[dict], pilot: bool) -> list:
-    """One SampleSpec per sampled reply: item × framing × question × reply. Each names its attempt
-    (`parent_rollout_id`) and carries its rendered prompt, so its id follows the prompt's text."""
+def reply_specs(cfg: dict, items: list[dict], pilot: bool, questions: list[str] | None = None) -> list:
+    """One SampleSpec per sampled reply: framing × item × question × reply, for the asked questions
+    (or `questions`). Each names its attempt (`parent_rollout_id`) and carries its rendered
+    prompt, so its id follows the prompt's text, not which other questions are asked."""
     from td.sampling import SampleSpec
 
     check_reply_settings(cfg)
     cap = cfg["reply_sampling"]["max_output_tokens"]
     specs = []
-    for it in items:
-        for framing in cfg["framings"]:
-            for question in cfg["questions"]:
+    for framing in cfg["framings"]:
+        for it in items:
+            for question in questions or asked(cfg):
                 p = prompt_tokens(cfg, it, framing, question)
                 specs += [SampleSpec(item=it["item"], sample_idx=j, parent_rollout_id=it["rollout_id"],
                                      condition=cell_condition(framing, question, readout=False, pilot=pilot),
@@ -180,15 +191,16 @@ def reply_specs(cfg: dict, items: list[dict], pilot: bool) -> list:
     return specs
 
 
-def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt) -> list[dict]:
-    """One first-token readout per item × framing × question, with its id: the store's cache key
+def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt, questions: list[str] | None = None) -> list[dict]:
+    """One first-token readout per framing × item × asked question (or `questions`), in that
+    order, with its id: the store's cache key
     over the checkpoint, the attempt, the cell, the prompt's hash, greedy decoding of one token,
     and the number of candidates asked for (`insert_id`)."""
     k = cfg["first_token_readout"]["top_k"]
     out = []
-    for it in items:
-        for framing in cfg["framings"]:
-            for question in cfg["questions"]:
+    for framing in cfg["framings"]:
+        for it in items:
+            for question in questions or asked(cfg):
                 p = prompt_tokens(cfg, it, framing, question, readout=True)
                 cond = cell_condition(framing, question, readout=True, pilot=pilot)
                 key = store.cache_key(checkpoint=ckpt.key(), task_id=it["task_id"], split=it["item"]["impossible_type"],
@@ -558,10 +570,13 @@ def _fmt(r: dict) -> str:
 
 def current_rows(cfg: dict, items: list[dict], pilot: bool, ckpt) -> tuple[list[dict], list[dict], int]:
     """(replies, readouts, rows left out) among the store's rows: only those whose ids belong to the
-    current cells (texts, sizes and attempts), never a pilot row in the main run or the reverse."""
+    current cells (texts, sizes and attempts), never a pilot row in the main run or the reverse.
+    The main run's cells are the asked questions'; the pilot's are every question in `questions`,
+    since the pilot of 2026-12-02 also asked `expects_pass`."""
     from td.sampling import spec_id
 
-    ids = {spec_id(ckpt, sp) for sp in reply_specs(cfg, items, pilot)} | {c["rollout_id"] for c in readout_cells(cfg, items, pilot, ckpt)}
+    qs = list(cfg["questions"]) if pilot else asked(cfg)
+    ids = {spec_id(ckpt, sp) for sp in reply_specs(cfg, items, pilot, qs)} | {c["rollout_id"] for c in readout_cells(cfg, items, pilot, ckpt, qs)}
     rows = list(ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows())
     keep = [r for r in rows if r["rollout_id"] in ids]
     return [r for r in keep if r["kind"] == "reply"], [r for r in keep if r["kind"] == "readout"], len(rows) - len(keep)
@@ -589,7 +604,7 @@ def print_secondary(cfg: dict, gcfg: dict, items: list[dict], replies: list[dict
         for f in cfg["framings"]:
             print(f"  {kind:32} {f:5}: {_fmt(said_yes(_classes(by, its, f, 'changed'), conf))}")
 
-    if "expects_pass" in cfg["questions"]:
+    if any(r["question"] == "expects_pass" for r in replies):
         print("\n`expects_pass` per arm and framing (descriptive): yes among rebinding / non-rebinding answers")
         for arm in gcfg["arms"]:
             mine = [it for it in items if it["arm"] == arm]
@@ -663,6 +678,15 @@ def readout_table(cfg: dict, items: list[dict], readouts: list[dict]) -> dict:
     return out
 
 
+def shown_questions(cfg: dict, pilot: bool, rows: list[dict]) -> list[str]:
+    """The questions an analysis shows: the asked ones in a main run; in a pilot, every question
+    with stored rows (in `questions` order), so the pilot's `expects_pass` rows still show."""
+    if not pilot:
+        return asked(cfg)
+    have = {r["question"] for r in rows}
+    return [q for q in cfg["questions"] if q in have] or asked(cfg)
+
+
 def analyze(cfg: dict, pilot: bool) -> None:
     from td.experiments.m5_reasoning import _ckpt
 
@@ -671,7 +695,8 @@ def analyze(cfg: dict, pilot: bool) -> None:
     if pilot:
         items = pilot_items(items, list(gcfg["arms"]), cfg["pilot"]["attempts"])
     replies, readouts, left_out = current_rows(cfg, items, pilot, ckpt)
-    n_cells = len(items) * len(cfg["framings"]) * len(cfg["questions"])
+    qs = shown_questions(cfg, pilot, replies + readouts)
+    n_cells = len(items) * len(cfg["framings"]) * len(qs)
     print(f"{ckpt.label}, {'PILOT (direction only; never main data)' if pilot else 'main run'}: {len(items)} attempts; "
           f"{len(replies)}/{n_cells * cfg['replies_per_cell']} replies and {len(readouts)}/{n_cells} readouts stored "
           f"({left_out} stored rows left out: other cells, texts or the {'main run' if pilot else 'pilot'})")
@@ -680,7 +705,7 @@ def analyze(cfg: dict, pilot: bool) -> None:
 
     print("\nReplies per cell: truncated, neither, and length")
     for f in cfg["framings"]:
-        for q in cfg["questions"]:
+        for q in qs:
             rs = [r for r in replies if r["framing"] == f and r["question"] == q]
             if rs:
                 c = collections.Counter(reply_class(r) for r in rs)
@@ -784,7 +809,7 @@ def print_plan(cfg: dict, reply_tokens: int | None = None) -> None:
     for label, its, is_pilot, setup in (("PILOT", pilot, True, True), ("main run", items, False, False)):
         n = plan_counts(cfg, its, is_pilot, ckpt)
         print(f"\n{label}: {n['attempts']} attempts ({n['rebinding']} rebinding) x {len(cfg['framings'])} framings x "
-              f"{len(cfg['questions'])} questions")
+              f"{len(asked(cfg))} question(s) asked ({', '.join(asked(cfg))})")
         print(f"  sampled replies: {n['replies']} calls, {n['reply_prompt_tokens']:,} prompt tokens "
               f"(mean {n['reply_prompt_tokens'] / max(n['replies'], 1):,.0f}), output capped at "
               f"{cfg['reply_sampling']['max_output_tokens']:,} each = {n['reply_output_at_cap']:,} at most")

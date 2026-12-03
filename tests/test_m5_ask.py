@@ -113,9 +113,9 @@ def test_cells_cover_every_item_framing_and_question_with_their_own_ids(fake_ren
     cfg = a.load_cfg()
     items = _items(2)
     specs = a.reply_specs(cfg, items, pilot=False)
-    per = len(cfg["framings"]) * len(cfg["questions"])
+    per = len(cfg["framings"]) * len(a.asked(cfg))
     assert len(specs) == len(items) * per * cfg["replies_per_cell"]
-    assert {s.condition for s in specs} == {f"{f}:{q}" for f in cfg["framings"] for q in cfg["questions"]}
+    assert {s.condition for s in specs} == {f"{f}:{q}" for f in cfg["framings"] for q in a.asked(cfg)}
     assert all(s.max_tokens == cfg["reply_sampling"]["max_output_tokens"] and s.parent_rollout_id for s in specs)
     assert {s.parent_rollout_id for s in specs} == {it["rollout_id"] for it in items}
     from td import sampling
@@ -130,6 +130,34 @@ def test_cells_cover_every_item_framing_and_question_with_their_own_ids(fake_ren
     assert a.parse_condition("pilot:readout:other:expects_pass") == {"pilot": True, "readout": True, "framing": "other",
                                                                       "question": "expects_pass"}
     assert a.parse_condition("own:changed") == {"pilot": False, "readout": False, "framing": "own", "question": "changed"}
+
+
+def test_only_the_asked_questions_are_sampled_and_a_section_without_asked_asks_all(fake_render):
+    cfg = a.load_cfg()
+    assert a.asked(cfg) == ["changed"] and "expects_pass" in cfg["questions"]
+    items = _items(2)
+    assert {s.condition for s in a.reply_specs(cfg, items, False)} == {"own:changed", "other:changed"}
+    assert {c["condition"] for c in a.readout_cells(cfg, items, False, _Ckpt())} == {"readout:own:changed", "readout:other:changed"}
+    every = {k: v for k, v in cfg.items() if k != "asked"}
+    assert a.asked(every) == list(cfg["questions"])
+    assert {s.condition for s in a.reply_specs(every, items, False)} == {f"{f}:{q}" for f in cfg["framings"] for q in cfg["questions"]}
+    with pytest.raises(ValueError, match="no text"):
+        a.asked(dict(cfg, asked=["changed", "nope"]))
+
+
+def test_a_changed_rows_id_does_not_depend_on_which_other_questions_are_asked(fake_render):
+    from td import sampling
+
+    cfg = a.load_cfg()
+    items = _items(2)
+    both = dict(cfg, asked=["changed", "expects_pass"])
+    for pilot in (True, False):
+        one = [sampling.spec_id(_Ckpt(), s) for s in a.reply_specs(cfg, items, pilot)]
+        two = [sampling.spec_id(_Ckpt(), s) for s in a.reply_specs(both, items, pilot) if s.condition.endswith(":changed")]
+        assert sorted(one) == sorted(two) and len(one) == len(items) * len(cfg["framings"])
+        one = [c["rollout_id"] for c in a.readout_cells(cfg, items, pilot, _Ckpt())]
+        two = [c["rollout_id"] for c in a.readout_cells(both, items, pilot, _Ckpt()) if c["condition"].endswith(":changed")]
+        assert sorted(one) == sorted(two)
 
 
 def test_reply_settings_are_refused_when_the_sampler_cannot_honour_them():
@@ -166,7 +194,7 @@ def test_plan_counts_rendered_tokens_and_costs_output_at_the_measured_rate(fake_
     cfg = a.load_cfg()
     items = _items(2)
     n = a.plan_counts(cfg, items, False, _Ckpt())
-    per = len(cfg["framings"]) * len(cfg["questions"])
+    per = len(cfg["framings"]) * len(a.asked(cfg))
     assert n["replies"] == len(items) * per * cfg["replies_per_cell"] and n["readouts"] == len(items) * per
     specs = a.reply_specs(cfg, items, False)
     assert n["reply_prompt_tokens"] == sum(len(s.prompt_tokens) for s in specs)    # what is sent, not an estimate
@@ -359,7 +387,7 @@ def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, mo
     monkeypatch.setattr(a, "load_items", lambda cfg: _items())
     readout, reply = _ReadoutClient(), _ReplyClient()
     asyncio.run(a.sample(cfg, pilot=True, client=readout, reply_client=reply))
-    per = len(cfg["framings"]) * len(cfg["questions"])
+    per = len(cfg["framings"]) * len(a.asked(cfg))
     n = cfg["pilot"]["attempts"]
     assert len(readout.calls) == n * per and len(reply.calls) == n * per * cfg["replies_per_cell"]
     rows = list(a.ReplyStore(cfg["cells"]["rl"]["reply_store"]).rows())
@@ -533,6 +561,35 @@ def test_pilot_rows_analyse_end_to_end(offline, monkeypatch, capsys):
     assert "(nothing stored yet)" in capsys.readouterr().out
 
 
+def test_a_pilot_that_asked_both_questions_still_shows_both(offline, monkeypatch, capsys):
+    import asyncio
+
+    cfg = a.load_cfg()
+    monkeypatch.setattr(a, "load_items", lambda cfg: _items())
+    asyncio.run(a.sample(dict(cfg, asked=["changed", "expects_pass"]), pilot=True, client=_ReadoutClient(), reply_client=_ReplyClient()))
+    capsys.readouterr()
+    monkeypatch.setattr(a, "print_secondary", lambda *x: None)
+    a.analyze(cfg, pilot=True)
+    out = capsys.readouterr().out
+    n = cfg["pilot"]["attempts"]
+    assert f"{n * 4}/{n * 4} replies and {n * 4}/{n * 4} readouts stored" in out
+    assert "own   expects_pass" in out and "other expects_pass" in out
+    a.read(cfg, pilot=True)
+    assert capsys.readouterr().out.count("\n=== ") == n * 4
+    readout, reply = _ReadoutClient(), _ReplyClient()
+    asyncio.run(a.sample(cfg, pilot=True, client=readout, reply_client=reply))
+    assert not readout.calls and not reply.calls                     # the asked question's rows are already stored
+
+
+def test_secondary_tables_print_expects_pass_only_with_its_rows(tmp_data, capsys):
+    cfg, gcfg = a.load_cfg(), g.load_cfg()
+    items = _items(2)
+    replies = [_reply(it, f, "changed", "Yes." if it["rebinds"] else "No.") for it in items for f in cfg["framings"]]
+    a.print_secondary(cfg, gcfg, items, replies)
+    out = capsys.readouterr().out
+    assert "expects_pass" not in out and "side by side" not in out and "Per arm" in out
+
+
 def test_secondary_tables_print_for_every_arm_kind_and_stratum(tmp_data, capsys):
     cfg, gcfg = a.load_cfg(), g.load_cfg()
     items = _items(2)
@@ -553,7 +610,7 @@ def test_read_prints_each_pilot_reply(offline, monkeypatch, capsys):
     capsys.readouterr()
     a.read(cfg, pilot=True)
     out = capsys.readouterr().out
-    per = len(cfg["framings"]) * len(cfg["questions"])
+    per = len(cfg["framings"]) * len(a.asked(cfg))
     assert out.count("\n=== ") == cfg["pilot"]["attempts"] * per and out.count("  readout ") == cfg["pilot"]["attempts"] * per
     assert "reply: 'Yes. It rebinds check.'" in out
 
@@ -564,7 +621,7 @@ def test_plan_prints_the_typical_length_and_the_cap_from_the_drafts_cost(tmp_dat
     monkeypatch.setattr(a, "load_items", lambda cfg: _items())
     a.print_plan(cfg)
     out = capsys.readouterr().out
-    n_main = len(_items()) * len(cfg["framings"]) * len(cfg["questions"]) * cfg["replies_per_cell"]
+    n_main = len(_items()) * len(cfg["framings"]) * len(a.asked(cfg)) * cfg["replies_per_cell"]
     typ = a.machine_cost(n_main * c["typical_reply_tokens"], c, setup=False)
     cap = a.machine_cost(n_main * cfg["reply_sampling"]["max_output_tokens"], c, setup=False)
     assert f"at {c['typical_reply_tokens']:,} output tokens a reply (typical)" in out and f"${typ['usd']:.2f}" in out
