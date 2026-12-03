@@ -830,7 +830,8 @@ ask_afterwards:
       experiment cost $110.62 for 27.2 million output tokens, setup and pilot included, so
       about $13 of machine time, plus about $4.50 to set the machine up: about $17 if this is
       the only thing the rental does. Dropping `expects_pass` halves the sampling.
-    budget_line: M5a             # to confirm at the freeze (the interrogation has its own line, M4)
+    budget_line: M5a
+    tokens_per_second_all: 650     # measured in the pilot: prompt tokens and output tokens alike. The plan prices with this.
     measured_2026_12_02: >-
       The estimate above is wrong: it left out the time the server spends reading prompts.
       At the pilot's 650 tokens a second (prompt and output alike) and $5.45 an hour, about
