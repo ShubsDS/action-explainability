@@ -411,9 +411,8 @@ def test_main_sampling_refuses_a_draft_and_the_pilot_runs_its_twenty(offline, mo
     from td.experiments.m5_reasoning import NotFrozen
 
     cfg = a.load_cfg()
-    assert cfg["status"] != "frozen"
-    with pytest.raises(NotFrozen):
-        asyncio.run(a.sample(cfg, pilot=False))
+    with pytest.raises(NotFrozen):   # the section itself is frozen since 2026-12-03; a draft copy must still be refused
+        asyncio.run(a.sample({**cfg, "status": "draft"}, pilot=False))
     monkeypatch.setattr(a, "load_items", lambda cfg: _items())
     readout, reply = _ReadoutClient(), _ReplyClient()
     asyncio.run(a.sample(cfg, pilot=True, client=readout, reply_client=reply))
