@@ -86,6 +86,10 @@ serve() {
     IFS='|' read -r name _ _ <<< "$row"
     mods+=("$name=$WORK/peft/$name")
   done
+  # Extra server options for one start (for example prompt caching, which is off by default for
+  # this model): the words of $WORK/serve_extra_args, written by `vast_local.sh serve <options>`.
+  extra=()
+  if [ -s "$WORK/serve_extra_args" ]; then read -r -a extra < "$WORK/serve_extra_args"; echo "extra server options: ${extra[*]}"; fi
   # --generation-config vllm: do not take sampling defaults from the model's generation_config.json;
   # every request states temperature 1, top_p 1, top_k off, as on Tinker.
   # --max-lora-rank 16: the converter fuses two rank-8 Mamba projections into one rank-16 target.
@@ -97,7 +101,7 @@ serve() {
     --max-model-len "$MAX_MODEL_LEN" \
     --generation-config vllm \
     --enable-lora --max-loras 2 --max-lora-rank 16 \
-    --lora-modules "${mods[@]}"
+    --lora-modules "${mods[@]}" ${extra[@]+"${extra[@]}"}
 }
 
 case "${1:-}" in

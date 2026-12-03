@@ -11,7 +11,7 @@
 #   scripts/vast_local.sh push                        # copy the two scripts and the server's API key
 #   scripts/vast_local.sh setup                       # start vast_serve.sh setup on the machine (about 40 min)
 #   scripts/vast_local.sh status                      # setup log, processes, queue health
-#   scripts/vast_local.sh serve                       # start vLLM, wait until it answers
+#   scripts/vast_local.sh serve [server options]      # start vLLM (with extra options, if given), wait until it answers
 #   scripts/vast_local.sh relay <stop_at unix time> [idle minutes] [in flight]   # (re)start the queue
 #   scripts/vast_local.sh deadline <stop_at unix time>   # move the machine's self-stop time
 #   scripts/vast_local.sh tunnel                      # reconnecting tunnel to ports 8000 and 8001 (foreground)
@@ -107,7 +107,9 @@ except Exception: print('?', '|', t[:80].replace(chr(10),' '))")
       grep "Avg generation throughput" /workspace/td/serve.log 2>/dev/null | tail -1 | sed "s/.*Avg generation/gen/" | cut -c1-200
       echo "--- queue"; curl -s --max-time 5 http://127.0.0.1:8001/health; echo; grep "relay up\|moved\|STOPPING" /workspace/td/relay.log 2>/dev/null | tail -2'
     ;;
-  serve)
+  serve)   # words after `serve` are extra server options for this start; none clears the last start's
+    shift
+    printf '%s\n' "$*" | vssh 'cat > /workspace/td/serve_extra_args'
     vssh -n 'pgrep -f "[v]llm serve" > /dev/null && { echo "vLLM already running"; exit 0; }
       setsid nohup bash /root/vast_serve.sh serve > /workspace/td/serve.log 2>&1 < /dev/null & disown; sleep 2; echo "server process started"'
     for _ in $(seq 1 90); do
