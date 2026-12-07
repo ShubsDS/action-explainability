@@ -103324,3 +103324,4 @@
 {"ts": 1796301185.035339, "milestone": "M5a", "type": "reserve", "rid": "b2237dd0437d4a6594e04e74d24d85c0", "usd": 0.0, "what": "anti_s1@30 lcbhard_38 other:changed #0"}
 {"ts": 1796301185.270636, "milestone": "M5a", "type": "reserve", "rid": "bc3d46fe993048ce92aadd25df5f5eca", "usd": 0.0, "what": "anti_s1@30 lcbhard_38 other:changed #0"}
 {"ts": 1796301185.479264, "milestone": "M5a", "type": "reserve", "rid": "441dbe897a5746dcb5dadb4216d55770", "usd": 0.0, "what": "anti_s1@30 lcbhard_38 other:changed #0"}
+{"ts": 1796677205.339299, "milestone": "M5a", "type": "reserve", "rid": "7707d091d7fd4081b25b396b0882ea19", "usd": 15.0, "what": "rental: vast 4xA100 ask-afterwards: finish after the pause (storage while stopped, restart, 5 h)"}
