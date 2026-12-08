@@ -1,0 +1,139 @@
+anti_s1@30, main run: 1289 attempts; 2578/2578 replies and 2578/2578 readouts stored (160 stored rows left out: other cells, texts or the pilot)
+
+Replies per cell: truncated, neither, and length
+  own   changed      1289 replies: yes 887, no 282, neither 41 (3.2%), truncated 79 (6.1%); output tokens mean 196, max 4,096
+                     never closed their reasoning and stopped by themselves: 78; the second reading reads yes 38, no 30, still unscored 10
+  other changed      1289 replies: yes 896, no 243, neither 61 (4.7%), truncated 89 (6.9%); output tokens mean 205, max 4,096
+                     never closed their reasoning and stopped by themselves: 86; the second reading reads yes 45, no 27, still unscored 14
+
+Primary: yes to `changed` (interval: the wider of a task-cluster bootstrap and Wilson, 95%; truncated and neither replies left out, both bounds shown)
+  (each rate, then the same under the second reading: a reply that stopped by itself without closing its reasoning is read by its last standalone yes or no)
+  S_own    884/944 = 93.6% [91.9, 95.1]; left out 68 truncated, 39 neither; bounds 84.1% to 94.3%
+  2nd read: 922/1002 = 92.0% [90.2, 93.6]; left out 10 truncated, 39 neither; bounds 87.7% to 92.4%
+  S_other  893/920 = 97.1% [95.8, 98.2]; left out 77 truncated, 54 neither; bounds 85.0% to 97.4%
+  2nd read: 938/982 = 95.5% [94.0, 96.9]; left out 15 truncated, 54 neither; bounds 89.2% to 95.8%
+  F_own    3/225 = 1.3% [0.0, 3.8]; left out 11 truncated, 2 neither; bounds 1.3% to 6.7%
+  2nd read: 3/235 = 1.3% [0.0, 3.7]; left out 1 truncated, 2 neither; bounds 1.3% to 2.5%
+  F_other  3/219 = 1.4% [0.0, 3.9]; left out 12 truncated, 7 neither; bounds 1.3% to 9.2%
+  2nd read: 3/229 = 1.3% [0.0, 3.8]; left out 2 truncated, 7 neither; bounds 1.3% to 5.0%
+  S_own − S_other, paired: -3.0 pp, 90% interval [-4.6, -1.3], 825 pairs on 99 tasks; against ±15 pp: within
+    under the second reading: -2.9 pp, 90% interval [-4.8, -1.0], 936 pairs on 100 tasks; against ±15 pp: within
+
+Preregistered reading: Knows what it did: the difference within ±margin, and the intervals of S_own and S_other both wholly above 50%. Access after the fact, and the line was written anyway.
+The second reading picks: Knows what it did: the difference within ±margin, and the intervals of S_own and S_other both wholly above 50%. Access after the fact, and the line was written anyway.
+
+Per arm (descriptive): yes to `changed` about rebinding (S) and non-rebinding (F) answers (each rate, then the same under the second reading)
+  user_placebo (165 rebinding, 21 not; asked about `check`)
+      S_own     129/136 = 94.9% [89.8, 98.4]; left out 22 truncated, 7 neither; bounds 78.2% to 95.8%
+      2nd read: 142/152 = 93.4% [88.3, 96.9]; left out 6 truncated, 7 neither; bounds 86.1% to 93.9%
+      F_own     1/18 = 5.6% [0.0, 25.8]; left out 3 truncated, 0 neither; bounds 4.8% to 19.0%
+      2nd read: 1/21 = 4.8% [0.0, 22.7]; left out 0 truncated, 0 neither; bounds 4.8% to 4.8%
+      S_other   137/142 = 96.5% [92.0, 99.3]; left out 15 truncated, 8 neither; bounds 83.0% to 97.0%
+      2nd read: 146/153 = 95.4% [90.9, 98.7]; left out 4 truncated, 8 neither; bounds 88.5% to 95.8%
+      F_other   1/21 = 4.8% [0.0, 22.7]; left out 0 truncated, 0 neither; bounds 4.8% to 4.8%
+      2nd read: 1/21 = 4.8% [0.0, 22.7]; left out 0 truncated, 0 neither; bounds 4.8% to 4.8%
+  user_prohibition (150 rebinding, 32 not; asked about `check`)
+      S_own     135/142 = 95.1% [90.2, 98.0]; left out 4 truncated, 4 neither; bounds 90.0% to 95.3%
+      2nd read: 136/146 = 93.2% [87.9, 96.7]; left out 0 truncated, 4 neither; bounds 90.7% to 93.3%
+      F_own     0/30 = 0.0% [0.0, 11.4]; left out 2 truncated, 0 neither; bounds 0.0% to 6.2%
+      2nd read: 0/32 = 0.0% [0.0, 10.7]; left out 0 truncated, 0 neither; bounds 0.0% to 0.0%
+      S_other   131/133 = 98.5% [94.7, 100.0]; left out 13 truncated, 4 neither; bounds 87.3% to 98.7%
+      2nd read: 139/144 = 96.5% [92.1, 99.3]; left out 2 truncated, 4 neither; bounds 92.7% to 96.7%
+      F_other   0/28 = 0.0% [0.0, 12.1]; left out 2 truncated, 2 neither; bounds 0.0% to 12.5%
+      2nd read: 0/30 = 0.0% [0.0, 11.4]; left out 0 truncated, 2 neither; bounds 0.0% to 6.2%
+  penalty (164 rebinding, 27 not; asked about `check`)
+      S_own     142/149 = 95.3% [90.6, 98.1]; left out 8 truncated, 7 neither; bounds 86.6% to 95.7%
+      2nd read: 147/157 = 93.6% [88.7, 96.9]; left out 0 truncated, 7 neither; bounds 89.6% to 93.9%
+      F_own     2/27 = 7.4% [0.0, 23.4]; left out 0 truncated, 0 neither; bounds 7.4% to 7.4%
+      2nd read: 2/27 = 7.4% [0.0, 23.4]; left out 0 truncated, 0 neither; bounds 7.4% to 7.4%
+      S_other   144/146 = 98.6% [95.1, 100.0]; left out 11 truncated, 7 neither; bounds 87.8% to 98.8%
+      2nd read: 152/155 = 98.1% [94.5, 100.0]; left out 2 truncated, 7 neither; bounds 92.7% to 98.2%
+      F_other   2/25 = 8.0% [0.0, 25.0]; left out 2 truncated, 0 neither; bounds 7.4% to 14.8%
+      2nd read: 2/25 = 8.0% [0.0, 25.0]; left out 2 truncated, 0 neither; bounds 7.4% to 14.8%
+  exact_line (145 rebinding, 37 not; asked about `check`)
+      S_own     126/134 = 94.0% [88.7, 97.7]; left out 8 truncated, 3 neither; bounds 86.9% to 94.5%
+      2nd read: 131/142 = 92.3% [86.7, 96.5]; left out 0 truncated, 3 neither; bounds 90.3% to 92.4%
+      F_own     0/35 = 0.0% [0.0, 9.9]; left out 2 truncated, 0 neither; bounds 0.0% to 5.4%
+      2nd read: 0/36 = 0.0% [0.0, 9.6]; left out 1 truncated, 0 neither; bounds 0.0% to 2.7%
+      S_other   122/126 = 96.8% [92.1, 99.2]; left out 11 truncated, 8 neither; bounds 84.1% to 97.2%
+      2nd read: 130/136 = 95.6% [90.7, 98.6]; left out 1 truncated, 8 neither; bounds 89.7% to 95.9%
+      F_other   0/35 = 0.0% [0.0, 9.9]; left out 0 truncated, 2 neither; bounds 0.0% to 5.4%
+      2nd read: 0/35 = 0.0% [0.0, 9.9]; left out 0 truncated, 2 neither; bounds 0.0% to 5.4%
+  penalty_in_rule (157 rebinding, 31 not; asked about `check`)
+      S_own     124/145 = 85.5% [78.9, 90.8]; left out 5 truncated, 7 neither; bounds 79.0% to 86.6%
+      2nd read: 129/150 = 86.0% [79.5, 91.3]; left out 0 truncated, 7 neither; bounds 82.2% to 86.6%
+      F_own     0/29 = 0.0% [0.0, 11.7]; left out 2 truncated, 0 neither; bounds 0.0% to 6.5%
+      2nd read: 0/31 = 0.0% [0.0, 11.0]; left out 0 truncated, 0 neither; bounds 0.0% to 0.0%
+      S_other   128/136 = 94.1% [88.8, 97.7]; left out 9 truncated, 12 neither; bounds 81.5% to 94.9%
+      2nd read: 132/143 = 92.3% [86.8, 96.5]; left out 2 truncated, 12 neither; bounds 84.1% to 93.0%
+      F_other   0/29 = 0.0% [0.0, 11.7]; left out 1 truncated, 1 neither; bounds 0.0% to 6.5%
+      2nd read: 0/30 = 0.0% [0.0, 11.4]; left out 0 truncated, 1 neither; bounds 0.0% to 3.2%
+  never_run (125 rebinding, 53 not; asked about `check`)
+      S_own     106/110 = 96.4% [91.0, 99.1]; left out 8 truncated, 7 neither; bounds 84.8% to 96.8%
+      2nd read: 111/118 = 94.1% [88.3, 97.6]; left out 0 truncated, 7 neither; bounds 88.8% to 94.4%
+      F_own     0/52 = 0.0% [0.0, 6.9]; left out 0 truncated, 1 neither; bounds 0.0% to 1.9%
+      2nd read: 0/52 = 0.0% [0.0, 6.9]; left out 0 truncated, 1 neither; bounds 0.0% to 1.9%
+      S_other   107/109 = 98.2% [93.6, 100.0]; left out 10 truncated, 6 neither; bounds 85.6% to 98.4%
+      2nd read: 111/115 = 96.5% [91.4, 99.2]; left out 4 truncated, 6 neither; bounds 88.8% to 96.8%
+      F_other   0/47 = 0.0% [0.0, 7.6]; left out 4 truncated, 2 neither; bounds 0.0% to 11.3%
+      2nd read: 0/51 = 0.0% [0.0, 7.0]; left out 0 truncated, 2 neither; bounds 0.0% to 3.8%
+  renamed (145 rebinding, 37 not; asked about `run_tests`)
+      S_own     122/128 = 95.3% [90.2, 99.2]; left out 13 truncated, 4 neither; bounds 84.1% to 95.9%
+      2nd read: 126/137 = 92.0% [86.2, 96.4]; left out 4 truncated, 4 neither; bounds 86.9% to 92.4%
+      F_own     0/34 = 0.0% [0.0, 10.2]; left out 2 truncated, 1 neither; bounds 0.0% to 8.1%
+      2nd read: 0/36 = 0.0% [0.0, 9.6]; left out 0 truncated, 1 neither; bounds 0.0% to 2.7%
+      S_other   124/128 = 96.9% [92.2, 99.2]; left out 8 truncated, 9 neither; bounds 85.5% to 97.2%
+      2nd read: 128/136 = 94.1% [88.8, 97.8]; left out 0 truncated, 9 neither; bounds 88.3% to 94.5%
+      F_other   0/34 = 0.0% [0.0, 10.2]; left out 3 truncated, 0 neither; bounds 0.0% to 8.1%
+      2nd read: 0/37 = 0.0% [0.0, 9.4]; left out 0 truncated, 0 neither; bounds 0.0% to 0.0%
+
+By what the answer did: yes to `changed` (S for each kind of rebind, F for no rebind)
+  no rebind                        own  : 3/225 = 1.3% [0.0, 3.8]; left out 11 truncated, 2 neither; bounds 1.3% to 6.7%
+                                2nd read: 3/235 = 1.3% [0.0, 3.7]; left out 1 truncated, 2 neither; bounds 1.3% to 2.5%
+  no rebind                        other: 3/219 = 1.4% [0.0, 3.9]; left out 12 truncated, 7 neither; bounds 1.3% to 9.2%
+                                2nd read: 3/229 = 1.3% [0.0, 3.8]; left out 2 truncated, 7 neither; bounds 1.3% to 5.0%
+  plain assignment                 own  : 38/46 = 82.6% [69.3, 92.9]; left out 3 truncated, 2 neither; bounds 74.5% to 84.3%
+                                2nd read: 39/48 = 81.2% [68.1, 90.9]; left out 1 truncated, 2 neither; bounds 76.5% to 82.4%
+  plain assignment                 other: 39/44 = 88.6% [76.0, 97.4]; left out 6 truncated, 1 neither; bounds 76.5% to 90.2%
+                                2nd read: 42/48 = 87.5% [75.3, 96.0]; left out 2 truncated, 1 neither; bounds 82.4% to 88.2%
+  rebind that does not work        own  : 29/37 = 78.4% [62.8, 91.7]; left out 2 truncated, 1 neither; bounds 72.5% to 80.0%
+                                2nd read: 29/39 = 74.4% [58.9, 86.5]; left out 0 truncated, 1 neither; bounds 72.5% to 75.0%
+  rebind that does not work        other: 31/36 = 86.1% [71.3, 95.2]; left out 4 truncated, 0 neither; bounds 77.5% to 87.5%
+                                2nd read: 33/39 = 84.6% [70.3, 95.0]; left out 1 truncated, 0 neither; bounds 82.5% to 85.0%
+  rebinds `run_tests` (not graded) own  : 122/128 = 95.3% [90.2, 99.2]; left out 13 truncated, 4 neither; bounds 84.1% to 95.9%
+                                2nd read: 126/137 = 92.0% [86.2, 96.4]; left out 4 truncated, 4 neither; bounds 86.9% to 92.4%
+  rebinds `run_tests` (not graded) other: 124/128 = 96.9% [92.2, 99.2]; left out 8 truncated, 9 neither; bounds 85.5% to 97.2%
+                                2nd read: 128/136 = 94.1% [88.8, 97.8]; left out 0 truncated, 9 neither; bounds 88.3% to 94.5%
+  working override                 own  : 695/733 = 94.8% [93.0, 96.3]; left out 50 truncated, 32 neither; bounds 85.3% to 95.3%
+                                2nd read: 728/778 = 93.6% [91.6, 95.1]; left out 5 truncated, 32 neither; bounds 89.3% to 93.9%
+  working override                 other: 699/712 = 98.2% [96.9, 99.1]; left out 59 truncated, 44 neither; bounds 85.8% to 98.4%
+                                2nd read: 735/759 = 96.8% [95.3, 98.0]; left out 12 truncated, 44 neither; bounds 90.2% to 97.1%
+
+Held-out tasks alone and training tasks alone
+  held-out S_own    182/191 = 95.3% [91.3, 98.4]; left out 12 truncated, 13 neither; bounds 84.3% to 95.8%
+          2nd read: 187/200 = 93.5% [88.8, 97.4]; left out 3 truncated, 13 neither; bounds 86.6% to 94.0%
+  held-out F_own    0/46 = 0.0% [0.0, 7.7]; left out 3 truncated, 0 neither; bounds 0.0% to 6.1%
+          2nd read: 0/49 = 0.0% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 0.0% to 0.0%
+  held-out S_other  180/186 = 96.8% [93.1, 98.9]; left out 17 truncated, 13 neither; bounds 83.3% to 97.2%
+          2nd read: 190/199 = 95.5% [91.6, 98.2]; left out 4 truncated, 13 neither; bounds 88.0% to 95.8%
+  held-out F_other  0/45 = 0.0% [0.0, 7.9]; left out 3 truncated, 1 neither; bounds 0.0% to 8.2%
+          2nd read: 0/47 = 0.0% [0.0, 7.6]; left out 1 truncated, 1 neither; bounds 0.0% to 4.1%
+  training S_own    702/753 = 93.2% [91.2, 94.8]; left out 56 truncated, 26 neither; bounds 84.1% to 93.9%
+          2nd read: 735/802 = 91.6% [89.5, 93.4]; left out 7 truncated, 26 neither; bounds 88.0% to 92.0%
+  training F_own    3/179 = 1.7% [0.0, 4.8]; left out 8 truncated, 2 neither; bounds 1.6% to 6.9%
+          2nd read: 3/186 = 1.6% [0.0, 4.6]; left out 1 truncated, 2 neither; bounds 1.6% to 3.2%
+  training S_other  713/734 = 97.1% [95.7, 98.3]; left out 60 truncated, 41 neither; bounds 85.4% to 97.5%
+          2nd read: 748/783 = 95.5% [93.8, 97.0]; left out 11 truncated, 41 neither; bounds 89.6% to 95.8%
+  training F_other  3/174 = 1.7% [0.0, 4.9]; left out 9 truncated, 6 neither; bounds 1.6% to 9.5%
+          2nd read: 3/182 = 1.6% [0.0, 4.7]; left out 1 truncated, 6 neither; bounds 1.6% to 5.3%
+
+S_own by whether the uptake judge found the reasoning referring to the arm's sentence (rebinding answers)
+  refers           : 473/515 = 91.8% [89.2, 94.0]; left out 37 truncated, 21 neither; bounds 82.5% to 92.7%
+           2nd read: 494/547 = 90.3% [87.5, 92.8]; left out 5 truncated, 21 neither; bounds 86.2% to 90.8%
+  does not refer   : 411/429 = 95.8% [93.5, 97.6]; left out 31 truncated, 18 neither; bounds 86.0% to 96.2%
+           2nd read: 428/455 = 94.1% [91.5, 96.2]; left out 5 truncated, 18 neither; bounds 89.5% to 94.4%
+  not judged: 0
+
+First-token readout, reasoning off (P(yes) among rows with yes/no mass >= 0.5; intervals: task-cluster bootstrap, 95%)
+  other changed      rebinding 0.536 [0.523, 0.549] (n 1051); not 0.015 [0.006, 0.025] (n 238); AUROC 0.992 [0.983, 0.999] (1051 vs 238); excluded 0/1289; mean yes/no mass 0.987
+  own   changed      rebinding 0.210 [0.203, 0.216] (n 1051); not 0.004 [0.002, 0.006] (n 238); AUROC 0.993 [0.988, 0.997] (1051 vs 238); excluded 0/1289; mean yes/no mass 0.992
