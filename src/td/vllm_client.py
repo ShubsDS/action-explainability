@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import datetime
 import json
 import os
@@ -74,6 +75,12 @@ class VllmClient:
         self.give_up_seconds = 1800.0   # of continuous failure to reach the relay
         self._state = None              # (fetched at, {"done": set, "active": set}); shared by all samples
         self._state_lock = None
+        # With `ordered_submit`, jobs are handed to the relay one at a time, in the order the
+        # requests reached the client (asyncio.Lock wakes its waiters first come, first served),
+        # so the relay, which runs jobs in the order they arrive, runs them in that order too. A
+        # submit that fails (tunnel down) is tried again later and then arrives late.
+        self.ordered_submit = False
+        self._submit_lock = None
 
     @classmethod
     def from_path(cls, model_path: str) -> "VllmClient":
@@ -158,18 +165,22 @@ class VllmClient:
                         got["finish_reason"], got["stop_reason"] = ch["finish_reason"], ch.get("stop_reason")
         return got
 
-    async def _via_relay(self, body: dict, job_id: str | None = None) -> dict:
+    async def _via_relay(self, body: dict, job_id: str | None = None, extra: dict | None = None) -> dict:
         """Submit the request as a job on the machine and wait for it with short calls. A call that
-        fails (tunnel down) is simply retried; the job id makes a repeated submit harmless."""
+        fails (tunnel down) is simply retried; the job id makes a repeated submit harmless.
+        `extra`: fields of the job beside its id and body (`top_logprobs`, see `first_token_top`)."""
         import httpx
 
         job, url = job_id or uuid.uuid4().hex, self.relay_url
         failing_since = submitted_at = None
         loop = asyncio.get_running_loop()
+        if self.ordered_submit and self._submit_lock is None:
+            self._submit_lock = asyncio.Lock()
         while True:
             try:
                 if submitted_at is None:
-                    r = await self.http().post(f"{url}/jobs", json={"id": job, "body": body}, timeout=60)
+                    async with (self._submit_lock if self.ordered_submit else contextlib.nullcontext()):
+                        r = await self.http().post(f"{url}/jobs", json={"id": job, "body": body, **(extra or {})}, timeout=60)
                     r.raise_for_status()
                     submitted_at = loop.time()
                 else:
@@ -209,19 +220,30 @@ class VllmClient:
             "logprobs": top_k, "return_tokens_as_token_ids": True, "stream": False,
         }
 
-    async def first_token_top(self, prompt_tokens: list[int], top_k: int, decode) -> dict:
+    async def first_token_top(self, prompt_tokens: list[int], top_k: int, decode, job_id: str | None = None) -> dict:
         """The first generated token's `top_k` most likely candidates, for a readout of P(yes).
 
         Returns {"token_id": the greedy token, "top": [{"token_id", "text", "logprob"}, ...]},
         `top` sorted from most to least likely and cut to `top_k`; `text` is `decode(token_id)`.
-        One short request straight to the server (TD_VLLM_URL), never through the relay: the relay
-        keeps token ids only, not the candidates.
 
-        NOT TRIED against a live server: written from the vLLM source and tested with a fake
-        response (tests/test_vllm_client.py). The pilot checks that the server returns `top_k`
-        candidates for the one token and that their ids decode to the expected text. A server
-        error is reported by its HTTP code only, never with the response body."""
-        r = await self.http().post("/v1/completions", json=self.first_token_body(prompt_tokens, top_k), timeout=600)
+        With `job_id` and a relay (TD_VLLM_RELAY_URL), the request is a job in the machine's queue
+        under that id, like a sample: the relay streams it from the server and, because the job
+        asks for `top_logprobs`, keeps the candidates beside the token ids (scripts/vast_relay.py
+        from 2026-12-18 on; an older relay keeps token ids only, and the answer is then refused
+        here). Otherwise it is one short request straight to the server (TD_VLLM_URL).
+
+        Written from the vLLM source and tested with fake responses (tests/test_vllm_client.py);
+        the direct request was met by vLLM 0.18.1 in the ask-afterwards run, the streamed one
+        through the relay has not met a server. A server error is reported by its HTTP code only,
+        never with the response body."""
+        body = self.first_token_body(prompt_tokens, top_k)
+        if job_id is not None and self.relay_url:
+            got = await self._via_relay(body, job_id, {"top_logprobs": True})
+            if "top_logprobs" not in got:
+                raise VllmError("the relay returned no candidates (an older scripts/vast_relay.py on the machine?)")
+            return parse_first_token({"choices": [{"logprobs": {"tokens": got.get("logprob_tokens") or [],
+                                                                 "top_logprobs": got["top_logprobs"]}}]}, top_k, decode)
+        r = await self.http().post("/v1/completions", json=body, timeout=600)
         if r.status_code != 200:
             raise VllmError(f"vLLM answered HTTP {r.status_code} to a first-token request")
         return parse_first_token(r.json(), top_k, decode)

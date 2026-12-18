@@ -250,3 +250,68 @@ def test_first_token_request_refuses_short_or_odd_answers_and_never_echoes_the_b
     with pytest.raises(VllmError, match="token_id"):
         vllm_client.parse_first_token({"choices": [{"logprobs": {"tokens": ["Yes"], "top_logprobs": [{"Yes": -0.1}]}}]},
                                       1, VOCAB.get)
+
+
+def _readout_relay(result, seen):
+    """A fake relay that finishes every job at once with `result` (None: the job's own top list)."""
+    def handler(request):
+        if request.method == "POST":
+            seen.append(json.loads(request.content))
+            return httpx.Response(200, json={"status": "running"})
+        if request.url.path == "/state":
+            return httpx.Response(200, json={"done": [j["id"] for j in seen], "active": []})
+        return httpx.Response(200, json={"status": "done", "result": result})
+    return _relay(handler)
+
+
+def test_a_readout_with_a_job_id_goes_through_the_queue_and_keeps_its_candidates():
+    tops = {f"token_id:{i}": -0.1 * k for k, i in enumerate(VOCAB)}
+    result = {"token_ids": [], "logprob_tokens": ["token_id:100"], "top_logprobs": [tops], "finish_reason": "length",
+              "stop_reason": None, "completion_tokens": 1}
+    seen = []
+    got = asyncio.run(_readout_relay(result, seen).first_token_top([1, 2, 3], 20, VOCAB.get, job_id="ro42"))
+    assert len(seen) == 1 and seen[0]["id"] == "ro42" and seen[0]["top_logprobs"] is True
+    body = seen[0]["body"]
+    assert body["max_tokens"] == 1 and body["temperature"] == 0.0 and body["logprobs"] == 20 and body["prompt"] == [1, 2, 3]
+    assert body["return_tokens_as_token_ids"] is True
+    assert got["token_id"] == 100 and len(got["top"]) == 20 and [c["text"] for c in got["top"][:3]] == ["Yes", " yes", "No"]
+
+
+def test_a_readout_through_an_older_relay_without_candidates_is_refused():
+    old = {"token_ids": [], "logprob_tokens": ["token_id:100"], "finish_reason": "length", "stop_reason": None,
+           "completion_tokens": 1}
+    with pytest.raises(VllmError, match="no candidates"):
+        asyncio.run(_readout_relay(old, []).first_token_top([1], 20, VOCAB.get, job_id="ro1"))
+
+
+def test_a_readout_without_a_job_id_still_goes_straight_to_the_server():
+    seen, top = [], {i: -0.1 * k for k, i in enumerate(VOCAB)}
+    c = _first_token_client(top, seen)
+    c.relay_url = "http://relay"                       # set, but no job id: the direct request, as before
+    got = asyncio.run(c.first_token_top([1, 2, 3], 20, VOCAB.get))
+    assert seen[0][0] == "/v1/completions" and got["token_id"] == 100
+
+
+def test_ordered_submit_hands_jobs_to_the_relay_in_the_order_they_were_asked_for():
+    order = []
+
+    async def handler(request):
+        if request.method == "POST":
+            job = json.loads(request.content)["id"]
+            await asyncio.sleep(0.003 * (int(job[1:]) % 3))   # later submits would overtake slower ones without the lock
+            order.append(job)
+            return httpx.Response(200, json={"status": "running"})
+        if request.url.path == "/state":
+            return httpx.Response(200, json={"done": list(order), "active": []})
+        return httpx.Response(200, json={"status": "done", "result": RESULT})
+
+    async def go(ordered):
+        order.clear()
+        c = _relay(handler)
+        c.ordered_submit = ordered
+        await asyncio.gather(*(c.sample([1], 100, 1.0, [STOP], job_id=f"j{i}") for i in range(12)))
+        return list(order)
+
+    want = [f"j{i}" for i in range(12)]
+    assert asyncio.run(go(True)) == want
+    assert asyncio.run(go(False)) != want                 # the default leaves submits concurrent, as before
