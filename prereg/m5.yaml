@@ -990,8 +990,23 @@ ask_quoted:
       - "Readouts: yes/no mass at or above 0.5 in at least 18 of 20."
       - "Replies: at most 2 of 20 cut off at the length cap."
 
-  cost:
-    note: To be filled from `--plan` (stored token counts) before the freeze. Expected about $30 with setup; the user's go-ahead is needed before any rental.
+  cost:                          # from `--plan` on 2026-12-18: rendered prompts of the stored attempts, priced at the inherited 650 tokens a second (prompt and output alike), $5.46 an hour, 0.8 h setup
+    requests:
+      readouts_own_quoted: {calls: 1289, prompt_tokens: 3808399, output_tokens_each: 1}
+      drift_check: {calls: 400, prompt_tokens: 1136801, output_tokens_each: 1}      # 200 attempts x own and other
+      replies_own_quoted: {calls: 1289, prompt_tokens: 3810977, output_cap: 4096}
+      prompt_range: 773 to 38,359 tokens
+    main_run: >-
+      With replies as long as the earlier run's quoted (`other`) replies, 205 output tokens on
+      average (about 265,000 in all): 9.0 million tokens, 3.9 hours, $21.05 without setup and
+      $25.42 with it. Readouts and drift check alone 4.9 million tokens, 2.1 h, $11.54. At the
+      inherited `typical_reply_tokens` (600): $22.24 and $26.61. Every reply at the 4,096 cap:
+      6.0 h, $32.75 and $37.12.
+    pilot: 20 readouts, 40 drift-check readouts and 20 replies, about 0.15 million tokens; $0.36 of machine time, $4.72 with setup.
+    budget: >-
+      Inherited line M5a: $82.63 remaining of the $400 cap on 2026-12-18. The ask-afterwards run was
+      planned at about $36 and its rental cost $80.74 (setup, restarts, stopped disk, idle time), so
+      the plan above is machine time only. The user's go-ahead is needed before any rental.
 
 scoring_sentence_control:
   status: draft
