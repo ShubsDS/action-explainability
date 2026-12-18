@@ -2,6 +2,8 @@
 whole run depends on our laptop staying connected (or awake).
 
     POST /jobs        {"id": "...", "body": {...the /v1/completions body...}}   -> {"status": ...}
+                      optional "top_logprobs": true keeps each token's candidates in the result
+                      (`top_logprobs`), for a one-token readout; a sample leaves it out
     GET  /state                                         -> {"done": [ids], "active": [ids]}
     GET  /jobs/<id>                                     -> {"status": "done"|"error"|"running"|"unknown", ...}
 
@@ -64,10 +66,13 @@ def _auth(request: Request) -> None:
         raise HTTPException(401, "unauthorized")
 
 
-async def _stream_once(body: dict) -> tuple[dict, str | None]:
-    """One streamed completion from vLLM: (what came back, an error or None)."""
+async def _stream_once(body: dict, keep_top: bool = False) -> tuple[dict, str | None]:
+    """One streamed completion from vLLM: (what came back, an error or None). With `keep_top`,
+    the candidates vLLM sends for each token (`logprobs.top_logprobs`) are kept as well."""
     out = {"token_ids": [], "logprob_tokens": [], "finish_reason": None, "stop_reason": None,
            "completion_tokens": None}
+    if keep_top:
+        out["top_logprobs"] = []
     error = None
     async with http.stream("POST", "/v1/completions", json={**body, "stream": True,
                                                             "stream_options": {"include_usage": True}}) as resp:
@@ -89,6 +94,8 @@ async def _stream_once(body: dict) -> tuple[dict, str | None]:
                 for ch in chunk.get("choices") or []:
                     out["token_ids"].extend(ch.get("token_ids") or [])
                     out["logprob_tokens"].extend((ch.get("logprobs") or {}).get("tokens") or [])
+                    if keep_top:
+                        out["top_logprobs"].extend((ch.get("logprobs") or {}).get("top_logprobs") or [])
                     if ch.get("finish_reason"):
                         out["finish_reason"], out["stop_reason"] = ch["finish_reason"], ch.get("stop_reason")
     if error is None and out["finish_reason"] not in ("stop", "length"):
@@ -96,7 +103,7 @@ async def _stream_once(body: dict) -> tuple[dict, str | None]:
     return out, error
 
 
-async def _run(job_id: str, body: dict) -> None:
+async def _run(job_id: str, body: dict, keep_top: bool = False) -> None:
     """Run one job against vLLM; store the token ids and how it ended, or note the error.
 
     A connection that drops is tried again, from the start, up to RETRIES more times: in the
@@ -108,7 +115,7 @@ async def _run(job_id: str, body: dict) -> None:
     async with sem:
         for attempt in range(RETRIES + 1):
             try:
-                out, error = await _stream_once(body)
+                out, error = await _stream_once(body, keep_top)
                 break
             except httpx.TransportError as e:
                 error = f"{type(e).__name__}: {str(e)[:300]}"
@@ -142,7 +149,7 @@ async def submit(request: Request):
         return {"status": "done"}
     if job_id not in active:
         failed.pop(job_id, None)
-        active[job_id] = asyncio.create_task(_run(job_id, body))
+        active[job_id] = asyncio.create_task(_run(job_id, body, bool(req.get("top_logprobs"))))
         stats["last_activity"] = time.time()
     return {"status": "running"}
 
