@@ -414,7 +414,9 @@ def analyze(cfg: dict, pilot: bool) -> None:
                              if x["n"] else "no rows compared yet"))
     ok = usable(cfg, dr)
     if math.isnan(dec["share_label"]["est"]):
-        print("\nNo reading: own_quoted has no readouts yet" + ("" if ok else ", and the drift check has not passed") + ".")
+        none = not any(x["n"] for x in dr.values())
+        print("\nNo reading: own_quoted has no readouts yet"
+              + ("" if ok else ", and the drift check has no rows yet" if none else ", and the drift check has not passed") + ".")
     elif not ok:
         print(f"\nNot usable ({' '.join(cfg['decision']['usable_if'].split())}): no reading is given; A, B and the share above are the result.")
     else:
