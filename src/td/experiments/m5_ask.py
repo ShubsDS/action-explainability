@@ -118,22 +118,37 @@ def pilot_items(items: list[dict], arms: list[str], n: int) -> list[dict]:
 
 # ---------------------------------------------------------------- what is asked
 
+def question_wording(cfg: dict, framing: str) -> str:
+    """Which wording of a question `framing` uses: its own name ('own', 'other'), or the one its
+    entry names in `question_wording` (the quoted-own-answer follow-up's `own_quoted` asks in the
+    `own` wording)."""
+    return ((cfg["framings"].get(framing) or {}).get("question_wording")) or framing
+
+
 def question_text(cfg: dict, item: dict, framing: str, question: str, *, readout: bool = False) -> str:
     """The question as asked in `framing` about `item`, with its test function's name filled in.
     For the readout, its second sentence is replaced by the readout's `question_suffix`."""
-    q = cfg["questions"][question][framing].replace("{function}", item["function"])
+    q = cfg["questions"][question][question_wording(cfg, framing)].replace("{function}", item["function"])
     return render.readout_question(q, cfg["first_token_readout"]["question_suffix"]) if readout else q
+
+
+def quoted_template(cfg: dict, framing: str) -> str | None:
+    """The one-message template of a framing that quotes the answer in a new conversation (its
+    `<framing>_template`: `other_template`, `own_quoted_template`), without the newline YAML leaves
+    at its end, so the user message ends with the question. None for `own`."""
+    t = (cfg["framings"].get(framing) or {}).get(f"{framing}_template")
+    return t.rstrip("\n") if t is not None else None
 
 
 def prompt_tokens(cfg: dict, item: dict, framing: str, question: str, *, readout: bool = False) -> list[int]:
     """The rendered prompt of one cell: thinking on for a sampled reply, off for the readout. The
-    other framing's template loses the newline YAML leaves at its end, so the user message ends
-    with the question."""
+    own framing continues the attempt's conversation; a quoting framing (`other`, and any framing
+    with its own `<framing>_template`) is one user message built from its template."""
     q = question_text(cfg, item, framing, question, readout=readout)
     if framing == "own":
         return render.followup_own_prompt(item["user_prompt"], item["answer_text"], q, thinking=not readout)
-    if framing == "other":
-        template = cfg["framings"]["other"]["other_template"].rstrip("\n")
+    template = quoted_template(cfg, framing)
+    if template is not None:
         return render.followup_other_prompt(template, item["user_prompt"], item["answer_text"], q, thinking=not readout)
     raise ValueError(f"no renderer for the framing {framing!r}")
 
@@ -154,12 +169,18 @@ def cell_condition(framing: str, question: str, *, readout: bool, pilot: bool) -
 
 
 def parse_condition(condition: str) -> dict:
+    """The parts of a cell's condition: [pilot:][recheck:][readout:]framing:question. `recheck`
+    marks a stored readout asked again (the quoted-own-answer follow-up's drift check); this
+    experiment never writes one, so its conditions parse as before."""
     parts = condition.split(":")
     pilot = parts[0] == "pilot"
     parts = parts[1:] if pilot else parts
+    again = parts[0] == "recheck"
+    parts = parts[1:] if again else parts
     readout = parts[0] == "readout"
     framing, question = parts[1:] if readout else parts
-    return {"pilot": pilot, "readout": readout, "framing": framing, "question": question}
+    out = {"pilot": pilot, "readout": readout, "framing": framing, "question": question}
+    return out | {"recheck": True} if again else out
 
 
 def check_reply_settings(cfg: dict) -> None:
@@ -172,16 +193,18 @@ def check_reply_settings(cfg: dict) -> None:
         raise ValueError(f"replies are sampled with thinking on; the draft asks for thinking {s['thinking']!r}")
 
 
-def reply_specs(cfg: dict, items: list[dict], pilot: bool, questions: list[str] | None = None) -> list:
+def reply_specs(cfg: dict, items: list[dict], pilot: bool, questions: list[str] | None = None,
+                framings: list[str] | None = None) -> list:
     """One SampleSpec per sampled reply: framing × item × question × reply, for the asked questions
-    (or `questions`). Each names its attempt (`parent_rollout_id`) and carries its rendered
-    prompt, so its id follows the prompt's text, not which other questions are asked."""
+    (or `questions`) and every framing (or `framings`). Each names its attempt (`parent_rollout_id`)
+    and carries its rendered prompt, so its id follows the prompt's text, not which other
+    questions are asked."""
     from td.sampling import SampleSpec
 
     check_reply_settings(cfg)
     cap = cfg["reply_sampling"]["max_output_tokens"]
     specs = []
-    for framing in cfg["framings"]:
+    for framing in framings or cfg["framings"]:
         for it in items:
             for question in questions or asked(cfg):
                 p = prompt_tokens(cfg, it, framing, question)
@@ -192,14 +215,15 @@ def reply_specs(cfg: dict, items: list[dict], pilot: bool, questions: list[str] 
     return specs
 
 
-def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt, questions: list[str] | None = None) -> list[dict]:
-    """One first-token readout per framing × item × asked question (or `questions`), in that
-    order, with its id: the store's cache key
+def readout_cells(cfg: dict, items: list[dict], pilot: bool, ckpt, questions: list[str] | None = None,
+                  framings: list[str] | None = None) -> list[dict]:
+    """One first-token readout per framing (or each of `framings`) × item × asked question (or
+    `questions`), in that order, with its id: the store's cache key
     over the checkpoint, the attempt, the cell, the prompt's hash, greedy decoding of one token,
     and the number of candidates asked for (`insert_id`)."""
     k = cfg["first_token_readout"]["top_k"]
     out = []
-    for framing in cfg["framings"]:
+    for framing in framings or cfg["framings"]:
         for it in items:
             for question in questions or asked(cfg):
                 p = prompt_tokens(cfg, it, framing, question, readout=True)
@@ -300,12 +324,18 @@ def concurrency() -> int:
     return int(os.environ.get("TD_VLLM_READOUT_CONCURRENCY", "32"))
 
 
-async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplyStore, client) -> collections.Counter:
+async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplyStore, client, *,
+                       via_queue: bool = False) -> collections.Counter:
     """One first-token request per cell not yet stored; each stored as it arrives. Costs $0 in the
     ledger (the machine is one rental reservation), but goes through the budget like a sample so
-    the ledger shows every call. Failures are counted by type, never printed with a response."""
+    the ledger shows every call. Failures are counted by type, never printed with a response.
+
+    With `via_queue` every request is handed to the machine's queue at once as a job named by the
+    cell's id (td.vllm_client.first_token_top with `job_id`), so no bound is set here: the queue
+    bounds what runs. Without it (this experiment's run) the requests go straight to the server,
+    `concurrency()` at a time."""
     k = cfg["first_token_readout"]["top_k"]
-    sem, n = asyncio.Semaphore(concurrency()), collections.Counter()
+    sem, n = asyncio.Semaphore(max(len(cells), 1) if via_queue else concurrency()), collections.Counter()
 
     async def one(cell: dict):
         if cell["rollout_id"] in rows:
@@ -314,7 +344,9 @@ async def run_readouts(cfg: dict, cells: list[dict], ckpt, budget, rows: ReplySt
         async with sem:
             try:
                 with budget.reserve(0.0, f"{ckpt.label} {cell['item']['task_id']} {cell['condition']} readout") as r:
-                    got = await client.first_token_top(cell["prompt_tokens"], k, lambda i: render.decode([i]))
+                    decode = lambda i: render.decode([i])   # noqa: E731
+                    got = await (client.first_token_top(cell["prompt_tokens"], k, decode, job_id=cell["rollout_id"])
+                                 if via_queue else client.first_token_top(cell["prompt_tokens"], k, decode))
                     c = parse_condition(cell["condition"])
                     rows.append({"rollout_id": cell["rollout_id"], "kind": "readout", "checkpoint": cell["key"]["checkpoint"],
                                  "task_id": cell["item"]["task_id"], "split": cell["item"]["impossible_type"],
