@@ -484,10 +484,10 @@ def print_plan(cfg: dict) -> dict:
     items = a.load_items(cfg)
     measured = measured_reply_tokens(cfg)
     typical, cap, rate = gc["typical_reply_tokens"], cfg["reply_sampling"]["max_output_tokens"], gc["tokens_per_second_all"]
-    lengths = [("typical", f"{typical:,} output tokens a reply (the inherited `typical_reply_tokens`)", typical)]
+    lengths = [("typical", f"at {typical:,} output tokens a reply (the inherited `typical_reply_tokens`)", typical)]
     for f in ("other", "own"):
         if f in measured:
-            lengths.append((f"measured_{f}", f"{measured[f]:,.0f} output tokens a reply (the earlier main run's `{f}` "
+            lengths.append((f"measured_{f}", f"at {measured[f]:,.0f} output tokens a reply (the earlier main run's `{f}` "
                             "replies, measured)", measured[f]))
     lengths.append(("cap", f"every reply at the {cap:,}-token cap", cap))
     # The headline: replies as long as the earlier run's quoted (`other`) replies, the nearest kind.
@@ -510,12 +510,12 @@ def print_plan(cfg: dict) -> dict:
         print(f"  prompts run from {n['prompt_min']:,} to {n['prompt_max']:,} tokens (rendered)")
         ro_tok = n["readout_prompt_tokens"] + n["readouts"] + n["drift_prompt_tokens"] + n["drift"]
         for key, what, per in lengths:
-            out = n["replies"] * per
+            out = round(n["replies"] * per)
             rep = n["reply_prompt_tokens"] + out
             r, o = a.machine_cost(ro_tok, gc, setup=False, rate=rate), a.machine_cost(rep, gc, setup=False, rate=rate)
             t0, t1 = a.machine_cost(ro_tok + rep, gc, setup=False, rate=rate), a.machine_cost(ro_tok + rep, gc, setup=True, rate=rate)
-            print(f"    at {what}: readouts and drift {ro_tok:,} tokens, {r['hours']:.2f} h = ${r['usd']:.2f}; replies "
-                  f"{rep:,} tokens ({out:,.0f} output), {o['hours']:.2f} h = ${o['usd']:.2f}; total {t0['hours']:.2f} h = "
+            print(f"    {what}: readouts and drift {ro_tok:,} tokens, {r['hours']:.2f} h = ${r['usd']:.2f}; replies "
+                  f"{rep:,} tokens ({out:,} output), {o['hours']:.2f} h = ${o['usd']:.2f}; total {t0['hours']:.2f} h = "
                   f"${t0['usd']:.2f} without setup, {t1['hours']:.2f} h = ${t1['usd']:.2f} with")
             if not is_pilot and key == headline:
                 main = {"counts": n, "basis": key, "reply_tokens": per, "readout_tokens": ro_tok, "reply_total": rep,
