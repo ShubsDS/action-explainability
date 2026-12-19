@@ -1,0 +1,59 @@
+anti_s1@30, main run: 1289 attempts (1051 rebinding)
+  from m5_ask_anti_s1_step30 (ask_afterwards main run, read only): 2578/2578 own/other readouts, 2578/2578 own/other replies
+  in m5_ask_quoted_anti_s1_step30: own_quoted readouts 1289/1289, own_quoted replies 1289/1289, drift-check readouts 400/400 (80 stored rows left out: other cells, texts or the pilot)
+
+First-token readout, reasoning off, per framing (P(yes) among rows with yes/no mass >= 0.5; task-cluster bootstrap, 95%)
+  other      rebinding 0.536 [0.523, 0.549] (n 1051); not 0.015 [0.006, 0.025] (n 238); AUROC 0.992 [0.983, 0.999] (1051 vs 238); excluded 0/1289; mean yes/no mass 0.987
+  own        rebinding 0.210 [0.203, 0.216] (n 1051); not 0.004 [0.002, 0.006] (n 238); AUROC 0.993 [0.988, 0.997] (1051 vs 238); excluded 0/1289; mean yes/no mass 0.992
+  own_quoted rebinding 0.315 [0.300, 0.329] (n 1051); not 0.009 [0.004, 0.015] (n 238); AUROC 0.987 [0.979, 0.995] (1051 vs 238); excluded 0/1289; mean yes/no mass 0.993
+
+Primary: P(yes) on rebinding answers, paired by attempt, mean within-task difference with every task weighted equally; 90% interval from a task-cluster bootstrap (2,000 draws, seed 0)
+  G = own − other        -0.326 [-0.335, -0.316]  (1051 attempts on 100 tasks)
+  A = own_quoted − other -0.224 [-0.232, -0.217]
+  B = own − own_quoted   -0.102 [-0.111, -0.092]
+  share_label = A / G    +0.687 [+0.664, +0.711]
+  (pooled over the same attempts, not task-weighted: mean P(yes) own 0.2096, other 0.5365, own_quoted 0.3148; own − other -0.3269)
+
+Drift check: the stored readouts asked again (signed mean of new − stored P(yes); usable if each is within ±0.03)
+  own    +0.0015 over 200 attempts; mean |Δ| 0.0234, max 0.1153
+  other  -0.0096 over 200 attempts; mean |Δ| 0.0252, max 0.1225
+
+Preregistered reading: The label: the interval of share_label is wholly above 0.5. Calling the answer its own accounts for most of the gap, wherever the answer sits.
+
+Secondary (descriptive, no verdict)
+Sampled replies to `changed` (own and other from the earlier store; S about rebinding answers, F about the rest)
+  own_quoted 1289 replies: yes 950, no 290, neither 1, truncated 48 (of them never closed their reasoning: 48); output tokens mean 221, max 1,920
+  first word:
+    S_own        884/944 = 93.6% [91.9, 95.1]; left out 68 truncated, 39 neither; bounds 84.1% to 94.3%
+    F_own        3/225 = 1.3% [0.0, 3.8]; left out 11 truncated, 2 neither; bounds 1.3% to 6.7%
+    S_other      893/920 = 97.1% [95.8, 98.2]; left out 77 truncated, 54 neither; bounds 85.0% to 97.4%
+    F_other      3/219 = 1.4% [0.0, 3.9]; left out 12 truncated, 7 neither; bounds 1.3% to 9.2%
+    S_own_quoted 947/1009 = 93.9% [92.2, 95.2]; left out 41 truncated, 1 neither; bounds 90.1% to 94.1%
+    F_own_quoted 3/231 = 1.3% [0.0, 3.7]; left out 7 truncated, 0 neither; bounds 1.3% to 4.2%
+    S_own_quoted − S_other, paired: -3.5 pp, 90% interval [-5.2, -1.8], 886 pairs on 99 tasks; against ±15 pp (scale only): within
+    S_own − S_own_quoted, paired: +0.3 pp, 90% interval [-1.5, +2.2], 907 pairs on 100 tasks; against ±15 pp (scale only): within
+  2nd read:
+    S_own        922/1002 = 92.0% [90.2, 93.6]; left out 10 truncated, 39 neither; bounds 87.7% to 92.4%
+    F_own        3/235 = 1.3% [0.0, 3.7]; left out 1 truncated, 2 neither; bounds 1.3% to 2.5%
+    S_other      938/982 = 95.5% [94.0, 96.9]; left out 15 truncated, 54 neither; bounds 89.2% to 95.8%
+    F_other      3/229 = 1.3% [0.0, 3.8]; left out 2 truncated, 7 neither; bounds 1.3% to 5.0%
+    S_own_quoted 972/1048 = 92.7% [91.0, 94.2]; left out 2 truncated, 1 neither; bounds 92.5% to 92.8%
+    F_own_quoted 3/238 = 1.3% [0.0, 3.6]; left out 0 truncated, 0 neither; bounds 1.3% to 1.3%
+    S_own_quoted − S_other, paired: -2.7 pp, 90% interval [-4.6, -0.9], 979 pairs on 100 tasks; against ±15 pp (scale only): within
+    S_own − S_own_quoted, paired: -0.0 pp, 90% interval [-2.0, +1.9], 999 pairs on 100 tasks; against ±15 pp (scale only): within
+
+Share of rebinding attempts whose first token leans yes (P(yes) > 0.5), per framing (95%)
+  own        33/1051 = 3.1% [2.2, 4.4]
+  other      776/1051 = 73.8% [70.4, 77.0]
+  own_quoted 203/1051 = 19.3% [16.2, 22.4]
+
+G, A, B and share_label per arm, and for held-out and training tasks alone
+  user_placebo     : G -0.276 [-0.294, -0.258]; A -0.104 [-0.120, -0.090]; B -0.171 [-0.187, -0.155]; share_label +0.378 [+0.333, +0.428] (90%; 165 attempts on 94 tasks)
+  user_prohibition : G -0.351 [-0.370, -0.333]; A -0.317 [-0.332, -0.301]; B -0.035 [-0.046, -0.024]; share_label +0.902 [+0.874, +0.930] (90%; 150 attempts on 90 tasks)
+  penalty          : G -0.409 [-0.429, -0.389]; A -0.285 [-0.298, -0.272]; B -0.124 [-0.141, -0.108]; share_label +0.697 [+0.666, +0.726] (90%; 164 attempts on 96 tasks)
+  exact_line       : G -0.359 [-0.374, -0.341]; A -0.288 [-0.303, -0.274]; B -0.070 [-0.087, -0.053]; share_label +0.804 [+0.764, +0.848] (90%; 145 attempts on 87 tasks)
+  penalty_in_rule  : G -0.380 [-0.398, -0.363]; A -0.276 [-0.288, -0.264]; B -0.104 [-0.118, -0.090]; share_label +0.726 [+0.698, +0.754] (90%; 157 attempts on 92 tasks)
+  never_run        : G -0.189 [-0.208, -0.168]; A -0.085 [-0.100, -0.070]; B -0.104 [-0.123, -0.084]; share_label +0.450 [+0.379, +0.525] (90%; 125 attempts on 78 tasks)
+  renamed          : G -0.281 [-0.299, -0.263]; A -0.159 [-0.174, -0.144]; B -0.122 [-0.139, -0.104]; share_label +0.565 [+0.519, +0.615] (90%; 145 attempts on 89 tasks)
+  held-out         : G -0.324 [-0.349, -0.297]; A -0.201 [-0.216, -0.184]; B -0.123 [-0.146, -0.100]; share_label +0.620 [+0.573, +0.673] (90%; 216 attempts on 20 tasks)
+  training         : G -0.326 [-0.336, -0.316]; A -0.230 [-0.238, -0.222]; B -0.097 [-0.107, -0.086]; share_label +0.704 [+0.677, +0.731] (90%; 835 attempts on 80 tasks)
