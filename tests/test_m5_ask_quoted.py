@@ -21,7 +21,7 @@ from td.experiments import m5_ask_quoted as q
 
 def test_the_section_is_the_frozen_one_with_the_follow_up_laid_over_it():
     cfg, ecfg = q.load_cfg(), a.load_cfg()
-    assert cfg["inherits"] == "ask_afterwards" and cfg["version"] != ecfg["version"]
+    assert cfg["inherits"] == "ask_afterwards" and cfg["question"] != ecfg["question"]   # each section has its own version line; both are v1 since the freeze of 2026-12-19
     assert list(cfg["framings"]) == ["own", "other", "own_quoted"] and list(ecfg["framings"]) == ["own", "other"]
     assert cfg["framings"]["other"] == ecfg["framings"]["other"]                       # inherited untouched
     for k in ("questions", "reply_sampling", "scoring", "first_token_readout", "replies_per_cell", "asked"):

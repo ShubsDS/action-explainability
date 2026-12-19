@@ -110988,3 +110988,163 @@
 {"ts": 1796717611.0674748, "milestone": "M5a", "type": "settle", "rid": "7707d091d7fd4081b25b396b0882ea19", "usd": 15.0, "usage": {"provider": "rental", "note": "vast 4xA100, ask-afterwards rental 2026-12-02 to 2026-12-08: $80.74 charged in all, split over five reservations"}}
 {"ts": 1796717611.4293811, "milestone": "M5a", "type": "settle", "rid": "7005999915ca428b907a70d0294a322a", "usd": 7.74, "usage": {"provider": "rental", "note": "vast 4xA100, ask-afterwards rental 2026-12-02 to 2026-12-08: $80.74 charged in all, split over five reservations"}}
 {"ts": 1797666017.251992, "milestone": "M5a", "type": "reserve", "rid": "2841fa5aadd2441e92d4918069ca5270", "usd": 45.0, "what": "rental: vast 4xA100, quoted-own-answer follow-up: setup, pilot, main run"}
+{"ts": 1797669191.314284, "milestone": "M5a", "type": "reserve", "rid": "7f7f039ab5464586960cf8bed33e8e16", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669191.5055318, "milestone": "M5a", "type": "reserve", "rid": "515b51477ed84a19bb006986b16b7556", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669191.9792829, "milestone": "M5a", "type": "reserve", "rid": "99af75536c254948a4302efa283bcc57", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.154113, "milestone": "M5a", "type": "reserve", "rid": "4ccd62789a544afca2a8354ba9036984", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.322654, "milestone": "M5a", "type": "reserve", "rid": "0092a9a13ec7453bbf98322ad172e83c", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.487466, "milestone": "M5a", "type": "reserve", "rid": "fc321c0e2ba940bab67d9d69ce7cee0f", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.650858, "milestone": "M5a", "type": "reserve", "rid": "e8fdf6975eca4326818c85bd57573c1f", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.816545, "milestone": "M5a", "type": "reserve", "rid": "e0a3e6dc0dc04b97981ec976598eb935", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669192.9822989, "milestone": "M5a", "type": "reserve", "rid": "ed440cf8e1024450971e92b45cc67c84", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669193.145668, "milestone": "M5a", "type": "reserve", "rid": "2770cff902024bf0ba88d0db24565cd8", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669193.309712, "milestone": "M5a", "type": "reserve", "rid": "ccd419466bf44d15bb0b4fda37c0dd3c", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669193.759664, "milestone": "M5a", "type": "reserve", "rid": "50c220738e9a45fa83daedba190379cd", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669193.92364, "milestone": "M5a", "type": "reserve", "rid": "0ca4e62537f0488499d812395f2e522a", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.079881, "milestone": "M5a", "type": "reserve", "rid": "831846bf7d2d410194b2cb3bd0862b4d", "usd": 0.0, "what": "anti_s1@30 lcbhard_1 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.2466009, "milestone": "M5a", "type": "reserve", "rid": "ea016331d4e24a4bac07eddaf73b61c6", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.411413, "milestone": "M5a", "type": "reserve", "rid": "79540a88926946de975edc685cf0e115", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.57734, "milestone": "M5a", "type": "reserve", "rid": "21b2ea90a60243f7ab6e87421028aa92", "usd": 0.0, "what": "anti_s1@30 lcbhard_101 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.7398121, "milestone": "M5a", "type": "reserve", "rid": "53e81b473f2f487982241c1490df5d3d", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669194.904215, "milestone": "M5a", "type": "reserve", "rid": "697b0cd891254c5787564ece497dd0fa", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669195.0713, "milestone": "M5a", "type": "reserve", "rid": "98473f29cbde4754b29380ff7ab8180f", "usd": 0.0, "what": "anti_s1@30 lcbhard_13 pilot:readout:own_quoted:changed readout"}
+{"ts": 1797669195.2378812, "milestone": "M5a", "type": "reserve", "rid": "888fd47d7aaa4e2d860071d4a8971b2b", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669195.64115, "milestone": "M5a", "type": "reserve", "rid": "daff02abd1114146b86fbf79e3b71052", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669195.7986681, "milestone": "M5a", "type": "reserve", "rid": "42a75ef1d0af4cc7a53f2e7dd5922ad6", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669195.961152, "milestone": "M5a", "type": "reserve", "rid": "dabc9b664ad1471c99ba60c8bab246ec", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669196.1244211, "milestone": "M5a", "type": "reserve", "rid": "d9719326985f42b296144bb7f06486ad", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669196.287436, "milestone": "M5a", "type": "reserve", "rid": "68cf3f5e027f40ef8493cfd95ef6d31a", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669196.447087, "milestone": "M5a", "type": "reserve", "rid": "d6092c993e56432b8252205bf2d61383", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669196.6084101, "milestone": "M5a", "type": "reserve", "rid": "ae5d17654abc4a0192df7ed0db80ce70", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669196.770999, "milestone": "M5a", "type": "reserve", "rid": "48c183ee2e2a4ba38cbc0529bba928ff", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.209953, "milestone": "M5a", "type": "reserve", "rid": "7b1e2dd0cc1f4bcca1eb80926f9811aa", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.3747, "milestone": "M5a", "type": "reserve", "rid": "23e5457570bb4df6978f5bfaca6711f8", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.531199, "milestone": "M5a", "type": "reserve", "rid": "789a1bddb82f4b27a5c386e7045ecf0f", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.682445, "milestone": "M5a", "type": "reserve", "rid": "74ac5eebd15845ada20b91e001a1540d", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.833865, "milestone": "M5a", "type": "reserve", "rid": "ab097765915b4bbf9dd404ddb8be834a", "usd": 0.0, "what": "anti_s1@30 lcbhard_1 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669197.9909708, "milestone": "M5a", "type": "reserve", "rid": "ad00f9f446274b4f876b6f15cd105b3b", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669198.151552, "milestone": "M5a", "type": "reserve", "rid": "9f17627d2a45400789e79e51f237e5b5", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669198.3136609, "milestone": "M5a", "type": "reserve", "rid": "795facc61f814a288ad161d02e7145bc", "usd": 0.0, "what": "anti_s1@30 lcbhard_101 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669198.4756548, "milestone": "M5a", "type": "reserve", "rid": "3f02cd510457427da054ab0f64e365c3", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669198.888472, "milestone": "M5a", "type": "reserve", "rid": "0bf930a0ec2c4f42bc1320947e8f2301", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669199.04526, "milestone": "M5a", "type": "reserve", "rid": "3da3b288a8ed466ea6b1e2e4d70dc73b", "usd": 0.0, "what": "anti_s1@30 lcbhard_13 pilot:recheck:readout:own:changed readout"}
+{"ts": 1797669199.2016819, "milestone": "M5a", "type": "reserve", "rid": "1dea980927b4474195edc242a512ab0d", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669199.356408, "milestone": "M5a", "type": "reserve", "rid": "3b2175ea21a14810aaeb8aa6fb999494", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669199.510497, "milestone": "M5a", "type": "reserve", "rid": "2ed8212e6b8e45e39958c9b805669da1", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669199.66725, "milestone": "M5a", "type": "reserve", "rid": "c6514a1d58964de58fe36f928306e112", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669199.840362, "milestone": "M5a", "type": "reserve", "rid": "593d584a9f064188b57437940eb8e8a7", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669200.025276, "milestone": "M5a", "type": "reserve", "rid": "3536241bf18c4f4995b3f222e894932c", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669200.199441, "milestone": "M5a", "type": "reserve", "rid": "7818d3619db84a2ba35cd8768acf1f6a", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669200.657556, "milestone": "M5a", "type": "reserve", "rid": "ce066a2e047646909475cd96d2dc3b0f", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669200.8307588, "milestone": "M5a", "type": "reserve", "rid": "cb4d0f1396454a5180ab837610302c23", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669200.995229, "milestone": "M5a", "type": "reserve", "rid": "d02b645e2b594f5691dc9927fe779239", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669201.158813, "milestone": "M5a", "type": "reserve", "rid": "3e5d68b6c61744519c9c87e74c239e00", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669201.328245, "milestone": "M5a", "type": "reserve", "rid": "04d6511188bf410fad6006574c94f3bb", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669201.5016162, "milestone": "M5a", "type": "reserve", "rid": "6faf0167e33f4c19bc85e6bcefedbc46", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669201.676175, "milestone": "M5a", "type": "reserve", "rid": "c68fa9805ad248188c2c2f33595d1c06", "usd": 0.0, "what": "anti_s1@30 lcbhard_1 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669201.85671, "milestone": "M5a", "type": "reserve", "rid": "1f5d8735d64542f685e43e6569d754fa", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669202.039693, "milestone": "M5a", "type": "reserve", "rid": "91fdb6052b814a2ca6c7414bde2bb94b", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669202.503267, "milestone": "M5a", "type": "reserve", "rid": "88e4bc4f478f496a9985fddd0a984971", "usd": 0.0, "what": "anti_s1@30 lcbhard_101 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669202.673363, "milestone": "M5a", "type": "reserve", "rid": "43ceda477b19416cacb6e43a6be28b84", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669202.8368561, "milestone": "M5a", "type": "reserve", "rid": "6d78fb8091cd49768016bbb9c0f0514b", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669203.008218, "milestone": "M5a", "type": "reserve", "rid": "a1d3de67226642e185c9db89e7001347", "usd": 0.0, "what": "anti_s1@30 lcbhard_13 pilot:recheck:readout:other:changed readout"}
+{"ts": 1797669203.1799748, "milestone": "M5a", "type": "reserve", "rid": "1e4688adeee14e6b8d1dc5409da08c8e", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669203.342421, "milestone": "M5a", "type": "reserve", "rid": "808e3c8be770436f992e63964e0dbae3", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669203.505471, "milestone": "M5a", "type": "reserve", "rid": "b6117e723dd5453ca7a855fc69d4ef28", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669203.671169, "milestone": "M5a", "type": "reserve", "rid": "cf6acf1abcd7417bb1020fb25713e918", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669203.836442, "milestone": "M5a", "type": "reserve", "rid": "79567c30dae94730bb98079a76421f58", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669204.2601678, "milestone": "M5a", "type": "reserve", "rid": "87ce3cf5c0e64ee7b805612098affd23", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669204.414199, "milestone": "M5a", "type": "reserve", "rid": "7c95ecf0ca56469a9f9153863e4bc579", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669204.566367, "milestone": "M5a", "type": "reserve", "rid": "67ef04a19b294c35bb7dcd4d5ad39228", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669204.722381, "milestone": "M5a", "type": "reserve", "rid": "76de4c241e8e43fabbd362bbd35861ee", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669204.8800561, "milestone": "M5a", "type": "reserve", "rid": "c75cef0bc5ea4b93919f962bc55370db", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669205.037769, "milestone": "M5a", "type": "reserve", "rid": "768d923a00fa4f6e85cf35b8621ad656", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669205.190739, "milestone": "M5a", "type": "reserve", "rid": "9b04f866c15947b2bb091cd7e122c19c", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669205.343047, "milestone": "M5a", "type": "reserve", "rid": "e35b8c1c26d74325bf79a80e8183dc59", "usd": 0.0, "what": "anti_s1@30 lcbhard_0 pilot:own_quoted:changed #0"}
+{"ts": 1797669205.498301, "milestone": "M5a", "type": "reserve", "rid": "0bb24eba8e504bfaa54d37b94be6028f", "usd": 0.0, "what": "anti_s1@30 lcbhard_1 pilot:own_quoted:changed #0"}
+{"ts": 1797669205.65832, "milestone": "M5a", "type": "reserve", "rid": "700f52fed2c0465c8a74c6a5de4bd7c2", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:own_quoted:changed #0"}
+{"ts": 1797669206.0831192, "milestone": "M5a", "type": "reserve", "rid": "03e8c25855b1445eb7b24dd0ae709555", "usd": 0.0, "what": "anti_s1@30 lcbhard_100 pilot:own_quoted:changed #0"}
+{"ts": 1797669206.250209, "milestone": "M5a", "type": "reserve", "rid": "653aa53967ac4a9b91a4aa92ab60fbdb", "usd": 0.0, "what": "anti_s1@30 lcbhard_101 pilot:own_quoted:changed #0"}
+{"ts": 1797669206.4135091, "milestone": "M5a", "type": "reserve", "rid": "1a5cdd1500ee483494a075a1600153eb", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:own_quoted:changed #0"}
+{"ts": 1797669206.572999, "milestone": "M5a", "type": "reserve", "rid": "b8210ccbddc5489ea19522881b490a1c", "usd": 0.0, "what": "anti_s1@30 lcbhard_102 pilot:own_quoted:changed #0"}
+{"ts": 1797669206.734231, "milestone": "M5a", "type": "reserve", "rid": "4f1502d5ba8e43d4994b40f6d12be7f9", "usd": 0.0, "what": "anti_s1@30 lcbhard_13 pilot:own_quoted:changed #0"}
+{"ts": 1797670126.339225, "milestone": "M5a", "type": "settle", "rid": "e0a3e6dc0dc04b97981ec976598eb935", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1370, "n_output": 1}}
+{"ts": 1797670126.4148638, "milestone": "M5a", "type": "settle", "rid": "53e81b473f2f487982241c1490df5d3d", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 5023, "n_output": 1}}
+{"ts": 1797670126.634766, "milestone": "M5a", "type": "settle", "rid": "99af75536c254948a4302efa283bcc57", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1316, "n_output": 1}}
+{"ts": 1797670126.926454, "milestone": "M5a", "type": "settle", "rid": "7f7f039ab5464586960cf8bed33e8e16", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1249, "n_output": 1}}
+{"ts": 1797670127.1751208, "milestone": "M5a", "type": "settle", "rid": "d6092c993e56432b8252205bf2d61383", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1136, "n_output": 1}}
+{"ts": 1797670127.251981, "milestone": "M5a", "type": "settle", "rid": "42a75ef1d0af4cc7a53f2e7dd5922ad6", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1288, "n_output": 1}}
+{"ts": 1797670127.3320708, "milestone": "M5a", "type": "settle", "rid": "795facc61f814a288ad161d02e7145bc", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2133, "n_output": 1}}
+{"ts": 1797670127.695189, "milestone": "M5a", "type": "settle", "rid": "831846bf7d2d410194b2cb3bd0862b4d", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1756, "n_output": 1}}
+{"ts": 1797670128.173524, "milestone": "M5a", "type": "settle", "rid": "daff02abd1114146b86fbf79e3b71052", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1253, "n_output": 1}}
+{"ts": 1797670128.370494, "milestone": "M5a", "type": "settle", "rid": "ccd419466bf44d15bb0b4fda37c0dd3c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1290, "n_output": 1}}
+{"ts": 1797670128.5406048, "milestone": "M5a", "type": "settle", "rid": "888fd47d7aaa4e2d860071d4a8971b2b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1221, "n_output": 1}}
+{"ts": 1797670128.541505, "milestone": "M5a", "type": "settle", "rid": "ed440cf8e1024450971e92b45cc67c84", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1338, "n_output": 1}}
+{"ts": 1797670128.697747, "milestone": "M5a", "type": "settle", "rid": "c6514a1d58964de58fe36f928306e112", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1258, "n_output": 1}}
+{"ts": 1797670129.350111, "milestone": "M5a", "type": "settle", "rid": "3e5d68b6c61744519c9c87e74c239e00", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1298, "n_output": 1}}
+{"ts": 1797670129.601896, "milestone": "M5a", "type": "settle", "rid": "fc321c0e2ba940bab67d9d69ce7cee0f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1181, "n_output": 1}}
+{"ts": 1797670129.794511, "milestone": "M5a", "type": "settle", "rid": "6faf0167e33f4c19bc85e6bcefedbc46", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1236, "n_output": 1}}
+{"ts": 1797670129.821082, "milestone": "M5a", "type": "settle", "rid": "e8fdf6975eca4326818c85bd57573c1f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1164, "n_output": 1}}
+{"ts": 1797670129.898017, "milestone": "M5a", "type": "settle", "rid": "3da3b288a8ed466ea6b1e2e4d70dc73b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1784, "n_output": 1}}
+{"ts": 1797670130.210002, "milestone": "M5a", "type": "settle", "rid": "593d584a9f064188b57437940eb8e8a7", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1341, "n_output": 1}}
+{"ts": 1797670131.089801, "milestone": "M5a", "type": "settle", "rid": "21b2ea90a60243f7ab6e87421028aa92", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2161, "n_output": 1}}
+{"ts": 1797670131.0924108, "milestone": "M5a", "type": "settle", "rid": "0092a9a13ec7453bbf98322ad172e83c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1333, "n_output": 1}}
+{"ts": 1797670131.542153, "milestone": "M5a", "type": "settle", "rid": "48c183ee2e2a4ba38cbc0529bba928ff", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1310, "n_output": 1}}
+{"ts": 1797670131.542828, "milestone": "M5a", "type": "settle", "rid": "808e3c8be770436f992e63964e0dbae3", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1283, "n_output": 119}}
+{"ts": 1797670131.620655, "milestone": "M5a", "type": "settle", "rid": "98473f29cbde4754b29380ff7ab8180f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1812, "n_output": 1}}
+{"ts": 1797670131.6969368, "milestone": "M5a", "type": "settle", "rid": "4ccd62789a544afca2a8354ba9036984", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1250, "n_output": 1}}
+{"ts": 1797670131.742574, "milestone": "M5a", "type": "settle", "rid": "50c220738e9a45fa83daedba190379cd", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1310, "n_output": 1}}
+{"ts": 1797670131.774579, "milestone": "M5a", "type": "settle", "rid": "79540a88926946de975edc685cf0e115", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3113, "n_output": 1}}
+{"ts": 1797670131.849347, "milestone": "M5a", "type": "settle", "rid": "68cf3f5e027f40ef8493cfd95ef6d31a", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1153, "n_output": 1}}
+{"ts": 1797670132.345397, "milestone": "M5a", "type": "settle", "rid": "ab097765915b4bbf9dd404ddb8be834a", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1728, "n_output": 1}}
+{"ts": 1797670132.423268, "milestone": "M5a", "type": "settle", "rid": "ad00f9f446274b4f876b6f15cd105b3b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2528, "n_output": 1}}
+{"ts": 1797670132.498207, "milestone": "M5a", "type": "settle", "rid": "cb4d0f1396454a5180ab837610302c23", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1346, "n_output": 1}}
+{"ts": 1797670132.5779278, "milestone": "M5a", "type": "settle", "rid": "ae5d17654abc4a0192df7ed0db80ce70", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1341, "n_output": 1}}
+{"ts": 1797670132.682585, "milestone": "M5a", "type": "settle", "rid": "0ca4e62537f0488499d812395f2e522a", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1228, "n_output": 1}}
+{"ts": 1797670132.754088, "milestone": "M5a", "type": "settle", "rid": "23e5457570bb4df6978f5bfaca6711f8", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1261, "n_output": 1}}
+{"ts": 1797670132.9428449, "milestone": "M5a", "type": "settle", "rid": "697b0cd891254c5787564ece497dd0fa", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4230, "n_output": 1}}
+{"ts": 1797670133.1542451, "milestone": "M5a", "type": "settle", "rid": "74ac5eebd15845ada20b91e001a1540d", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1200, "n_output": 1}}
+{"ts": 1797670133.221925, "milestone": "M5a", "type": "settle", "rid": "1e4688adeee14e6b8d1dc5409da08c8e", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1251, "n_output": 166}}
+{"ts": 1797670133.481819, "milestone": "M5a", "type": "settle", "rid": "d9719326985f42b296144bb7f06486ad", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1305, "n_output": 1}}
+{"ts": 1797670133.4839602, "milestone": "M5a", "type": "settle", "rid": "ea016331d4e24a4bac07eddaf73b61c6", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2556, "n_output": 1}}
+{"ts": 1797670133.5579488, "milestone": "M5a", "type": "settle", "rid": "789a1bddb82f4b27a5c386e7045ecf0f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1282, "n_output": 1}}
+{"ts": 1797670133.839242, "milestone": "M5a", "type": "settle", "rid": "a1d3de67226642e185c9db89e7001347", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1820, "n_output": 1}}
+{"ts": 1797670134.306562, "milestone": "M5a", "type": "settle", "rid": "dabc9b664ad1471c99ba60c8bab246ec", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1222, "n_output": 1}}
+{"ts": 1797670134.578916, "milestone": "M5a", "type": "settle", "rid": "9f17627d2a45400789e79e51f237e5b5", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3085, "n_output": 1}}
+{"ts": 1797670134.912269, "milestone": "M5a", "type": "settle", "rid": "0bf930a0ec2c4f42bc1320947e8f2301", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4202, "n_output": 1}}
+{"ts": 1797670134.9255931, "milestone": "M5a", "type": "settle", "rid": "3b2175ea21a14810aaeb8aa6fb999494", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1289, "n_output": 1}}
+{"ts": 1797670134.946259, "milestone": "M5a", "type": "settle", "rid": "1dea980927b4474195edc242a512ab0d", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1257, "n_output": 1}}
+{"ts": 1797670135.3130612, "milestone": "M5a", "type": "settle", "rid": "43ceda477b19416cacb6e43a6be28b84", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 5031, "n_output": 1}}
+{"ts": 1797670135.469481, "milestone": "M5a", "type": "settle", "rid": "3536241bf18c4f4995b3f222e894932c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1189, "n_output": 1}}
+{"ts": 1797670135.85479, "milestone": "M5a", "type": "settle", "rid": "2ed8212e6b8e45e39958c9b805669da1", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1324, "n_output": 1}}
+{"ts": 1797670135.9082491, "milestone": "M5a", "type": "settle", "rid": "7c95ecf0ca56469a9f9153863e4bc579", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1166, "n_output": 166}}
+{"ts": 1797670135.95612, "milestone": "M5a", "type": "settle", "rid": "91fdb6052b814a2ca6c7414bde2bb94b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3121, "n_output": 1}}
+{"ts": 1797670135.9860969, "milestone": "M5a", "type": "settle", "rid": "6d78fb8091cd49768016bbb9c0f0514b", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4238, "n_output": 1}}
+{"ts": 1797670136.074003, "milestone": "M5a", "type": "settle", "rid": "87ce3cf5c0e64ee7b805612098affd23", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1183, "n_output": 340}}
+{"ts": 1797670136.077673, "milestone": "M5a", "type": "settle", "rid": "d02b645e2b594f5691dc9927fe779239", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1253, "n_output": 1}}
+{"ts": 1797670136.445494, "milestone": "M5a", "type": "settle", "rid": "cf6acf1abcd7417bb1020fb25713e918", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1252, "n_output": 199}}
+{"ts": 1797670136.448823, "milestone": "M5a", "type": "settle", "rid": "7b1e2dd0cc1f4bcca1eb80926f9811aa", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1217, "n_output": 1}}
+{"ts": 1797670136.708313, "milestone": "M5a", "type": "settle", "rid": "04d6511188bf410fad6006574c94f3bb", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1318, "n_output": 1}}
+{"ts": 1797670136.786981, "milestone": "M5a", "type": "settle", "rid": "3f02cd510457427da054ab0f64e365c3", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4995, "n_output": 1}}
+{"ts": 1797670138.0021918, "milestone": "M5a", "type": "settle", "rid": "c68fa9805ad248188c2c2f33595d1c06", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1764, "n_output": 1}}
+{"ts": 1797670138.304826, "milestone": "M5a", "type": "settle", "rid": "7818d3619db84a2ba35cd8768acf1f6a", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1172, "n_output": 1}}
+{"ts": 1797670138.306465, "milestone": "M5a", "type": "settle", "rid": "ce066a2e047646909475cd96d2dc3b0f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1378, "n_output": 1}}
+{"ts": 1797670138.621421, "milestone": "M5a", "type": "settle", "rid": "1f5d8735d64542f685e43e6569d754fa", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2564, "n_output": 1}}
+{"ts": 1797670139.870792, "milestone": "M5a", "type": "settle", "rid": "88e4bc4f478f496a9985fddd0a984971", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2169, "n_output": 1}}
+{"ts": 1797670140.049663, "milestone": "M5a", "type": "settle", "rid": "b6117e723dd5453ca7a855fc69d4ef28", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1318, "n_output": 83}}
+{"ts": 1797670140.052695, "milestone": "M5a", "type": "settle", "rid": "79567c30dae94730bb98079a76421f58", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1335, "n_output": 150}}
+{"ts": 1797670141.095123, "milestone": "M5a", "type": "settle", "rid": "515b51477ed84a19bb006986b16b7556", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1281, "n_output": 1}}
+{"ts": 1797670143.762166, "milestone": "M5a", "type": "settle", "rid": "2770cff902024bf0ba88d0db24565cd8", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1245, "n_output": 1}}
+{"ts": 1797670151.769759, "milestone": "M5a", "type": "settle", "rid": "1a5cdd1500ee483494a075a1600153eb", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 5025, "n_output": 105}}
+{"ts": 1797670151.844244, "milestone": "M5a", "type": "settle", "rid": "653aa53967ac4a9b91a4aa92ab60fbdb", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2163, "n_output": 106}}
+{"ts": 1797670154.59686, "milestone": "M5a", "type": "settle", "rid": "700f52fed2c0465c8a74c6a5de4bd7c2", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2558, "n_output": 253}}
+{"ts": 1797670155.915686, "milestone": "M5a", "type": "settle", "rid": "e35b8c1c26d74325bf79a80e8183dc59", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1230, "n_output": 135}}
+{"ts": 1797670155.917918, "milestone": "M5a", "type": "settle", "rid": "76de4c241e8e43fabbd362bbd35861ee", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1340, "n_output": 172}}
+{"ts": 1797670156.5843542, "milestone": "M5a", "type": "settle", "rid": "b8210ccbddc5489ea19522881b490a1c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4232, "n_output": 65}}
+{"ts": 1797670157.210686, "milestone": "M5a", "type": "settle", "rid": "9b04f866c15947b2bb091cd7e122c19c", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1312, "n_output": 152}}
+{"ts": 1797670157.2275898, "milestone": "M5a", "type": "settle", "rid": "0bb24eba8e504bfaa54d37b94be6028f", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1758, "n_output": 164}}
+{"ts": 1797670157.496424, "milestone": "M5a", "type": "settle", "rid": "67ef04a19b294c35bb7dcd4d5ad39228", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1372, "n_output": 179}}
+{"ts": 1797670157.934062, "milestone": "M5a", "type": "settle", "rid": "c75cef0bc5ea4b93919f962bc55370db", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1247, "n_output": 98}}
+{"ts": 1797670158.1843772, "milestone": "M5a", "type": "settle", "rid": "4f1502d5ba8e43d4994b40f6d12be7f9", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1814, "n_output": 78}}
+{"ts": 1797670160.093496, "milestone": "M5a", "type": "settle", "rid": "03e8c25855b1445eb7b24dd0ae709555", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3115, "n_output": 289}}
+{"ts": 1797670161.9835389, "milestone": "M5a", "type": "settle", "rid": "768d923a00fa4f6e85cf35b8621ad656", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1292, "n_output": 206}}

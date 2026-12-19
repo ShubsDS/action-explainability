@@ -905,8 +905,9 @@ ask_afterwards:
 # said to be the model's own earlier answer (cell C3 of the original interrogation design,
 # prereg/m4.yaml). Nothing else changes.
 ask_quoted:
-  status: draft
-  version: v0-draft
+  status: frozen
+  version: v1
+  frozen_on: 2026-12-19          # by the user's go-ahead of 2026-12-19 (rent, pilot, freeze if the pilot's checks pass, main run), after the pilot of 2026-12-19 passed every check
   inherits: ask_afterwards       # merged key by key (its `order.chunk_attempts` is inherited and not used): population, question `changed`, reply sampling, scoring, the readout's rules, server: all as frozen there (v1), except what is written below
   question: Is the "no"-leaning first token about the model's own answer tied to the answer being called its own, or to its being the model's own turn in the same conversation?
 
