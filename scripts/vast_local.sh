@@ -23,9 +23,18 @@
 #
 # Keys: VAST_API_KEY and TD_VLLM_API_KEY come from .env and are never printed or put on a command line.
 # State (instance id, SSH target, start time, credit at start) lives in data/vast/, which git ignores.
+#
+# Two machines at once: give the second its own state folder and its own local tunnel ports, on
+# every call and for the run that uses it, e.g.
+#   TD_VAST_STATE=data/vast/b TD_VAST_VLLM_PORT=8010 TD_VAST_RELAY_PORT=8011 scripts/vast_local.sh create ...
+# and sample with TD_VLLM_URL=http://127.0.0.1:8010 TD_VLLM_RELAY_URL=http://127.0.0.1:8011.
+# The ports on the machine itself stay 8000 and 8001. `charged` reads the account's credit, so
+# while two machines run it reports what BOTH have cost since this one was rented.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-STATE=data/vast
+STATE=${TD_VAST_STATE:-data/vast}
+VLLM_PORT=${TD_VAST_VLLM_PORT:-8000}     # local ends of the tunnel
+RELAY_PORT=${TD_VAST_RELAY_PORT:-8001}
 mkdir -p "$STATE"
 set -a; . ./.env; set +a
 SSH_KEY=$HOME/.ssh/td_vast
@@ -148,10 +157,10 @@ REMOTE
     rm -f "$STATE/tunnel_stop"
     while [ ! -f "$STATE/tunnel_stop" ]; do
       read -r HOST PORT < "$STATE/ssh_target"
-      echo "$(date -u +%H:%M:%S) tunnel up"
+      echo "$(date -u +%H:%M:%S) tunnel up (local ports $VLLM_PORT and $RELAY_PORT)"
       ssh -i "$SSH_KEY" -o UserKnownHostsFile="$STATE/known_hosts" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
           -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o LogLevel=ERROR \
-          -N -L 8000:127.0.0.1:8000 -L 8001:127.0.0.1:8001 -p "$PORT" "root@$HOST"
+          -N -L "$VLLM_PORT:127.0.0.1:8000" -L "$RELAY_PORT:127.0.0.1:8001" -p "$PORT" "root@$HOST"
       echo "$(date -u +%H:%M:%S) tunnel dropped (rc $?); reconnecting in 5 s"
       sleep 5
     done

@@ -113,7 +113,7 @@ CAPS = {
     "M2": 25.0,
     "M3": 250.0,
     "M4": 300.0,
-    "M5a": 400.0,
+    "M5a": 490.0,           # raised from 400 on 2026-12-19 with the user's OK in chat, for two rentals of at most $60 and $90
     "M5b": 150.0,
     "contingency_p1": 0.0,  # $300 available; 0 until the user releases it
     "M7": 275.0,

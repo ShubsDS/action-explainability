@@ -159,6 +159,38 @@ class Budget:
         self.cap = float(caps[milestone])
         self.ledger = ledger or config.LEDGER_PATH
         self._kill_ok = config.KILL_RULE_SETTLED if kill_rule_settled is None else kill_rule_settled
+        self._seen: dict | None = None   # what `_committed` has read of the ledger so far
+
+    def _committed(self, f) -> tuple[float, float]:
+        """(settled, outstanding) for this milestone over the WHOLE ledger, as `summarize` gives
+        them, reading only the lines appended since this Budget last looked. The ledger is
+        append-only, so what was read before still stands; if the file is shorter than what was
+        read (it was replaced), everything is read again. Call with the ledger locked.
+
+        A run that hands thousands of requests to the machine's queue reserves each one first;
+        reading the whole ledger for every reservation (117,000 lines on 2026-12-19) took minutes
+        of rented time before the first request left."""
+        f.seek(0, 2)
+        if self._seen is None or f.tell() < self._seen["pos"]:
+            self._seen = {"pos": 0, "reserved": {}, "settled": 0.0}
+        st = self._seen
+        f.seek(st["pos"])
+        data = f.read()
+        st["pos"] = f.tell()
+        for line in data.splitlines():
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            if e.get("milestone") != self.milestone:
+                continue
+            if e["type"] == "reserve":
+                st["reserved"][e["rid"]] = e["usd"]
+            elif e["type"] == "settle":
+                st["reserved"].pop(e["rid"], None)
+                st["settled"] += e["usd"]
+            elif e["type"] == "release":
+                st["reserved"].pop(e["rid"], None)
+        return st["settled"], sum(st["reserved"].values())
 
     def _event(self, e: dict) -> None:
         with _locked(self.ledger) as f:
@@ -178,12 +210,12 @@ class Budget:
             raise KillRuleBlocked(f"{self.milestone} paid work is blocked until the user says the kill-rule "
                                   "question (handoff rule 2) is settled; see td.config.KILL_RULE_SETTLED")
         with _locked(self.ledger) as f:
-            s = summarize(_read(f), self.milestone)
-            committed = s["settled"] + s["outstanding"]
+            settled, outstanding = self._committed(f)
+            committed = settled + outstanding
             if committed + usd > self.cap + 1e-9:
                 raise CapExceeded(f"{self.milestone}: reserving ${usd:.4f} for {what!r} would bring committed "
                                   f"spend to ${committed + usd:.4f} > cap ${self.cap:.2f} "
-                                  f"(settled ${s['settled']:.4f}, outstanding ${s['outstanding']:.4f}). "
+                                  f"(settled ${settled:.4f}, outstanding ${outstanding:.4f}). "
                                   "Raising a cap needs the user's OK.")
             rid = uuid.uuid4().hex
             _append(f, {"milestone": self.milestone, "type": "reserve", "rid": rid, "usd": usd, "what": what})

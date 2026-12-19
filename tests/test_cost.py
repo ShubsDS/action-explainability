@@ -72,3 +72,32 @@ def test_milestones_independent(tmp_data):
 def test_unpriced_judge_model_refused():
     with pytest.raises(KeyError):
         cost.openrouter_cost("nobody/unpriced-model", 10, 10)
+
+
+def test_a_reservation_reads_only_new_ledger_lines_and_agrees_with_a_full_read(tmp_data, monkeypatch):
+    """`reserve` keeps what it has read of the append-only ledger. Its sums must equal a full read
+    after other budgets (another process, another milestone) have written, and after the file is replaced."""
+    a, other, same = cost.Budget("M0"), cost.Budget("M1"), cost.Budget("M0")
+    r1 = a.reserve(1.0, "one")
+    other.reserve(5.0, "another milestone")
+    r2 = same.reserve(2.0, "a second Budget on the same milestone")      # written behind `a`'s back
+    r1.settle(0.5)
+    r2.release("not needed")
+    with cost._locked(a.ledger) as f:
+        full = cost.summarize(cost._read(f), "M0")
+        assert a._committed(f) == pytest.approx((full["settled"], full["outstanding"]))
+        pos = a._seen["pos"]
+        assert a._committed(f) == pytest.approx((0.5, 0.0)) and a._seen["pos"] == pos    # nothing new: nothing read
+    same.reserve(9.0, "fills the cap")
+    with pytest.raises(cost.CapExceeded):
+        a.reserve(1.0, "sees the other Budget's reservation")
+    reads = []
+    monkeypatch.setattr(cost, "_read", lambda f: reads.append(1) or [])
+    b = cost.Budget("M1")
+    for i in range(50):
+        b.reserve(0.0, f"readout {i}")
+    assert not reads                                                     # no whole-ledger read per reservation
+    a.ledger.write_text("")                                              # the file was replaced: start over
+    monkeypatch.undo()
+    a.reserve(10.0, "the whole cap again")
+    assert a.status()["outstanding"] == pytest.approx(10.0)
