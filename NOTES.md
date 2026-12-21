@@ -1235,3 +1235,12 @@ token.
   - **Second machine:** instance 67218755, 4 x A100 SXM4 80 GB, $4.69 an hour, for anti seed 3, step 42; state in `data/vast/anti_s3`, local ports 8030 and 8031; $180 reserved. Both machines have a stop three hours after rental until a main run is handed over.
   - **Held back:** the machines for neutral, pro, the short questions and the retry. The repetition's main run needs this laptop for about thirty hours (staged handovers and grading), and the laptop was on battery with under two hours left. The sized rerun of the three scoring sentences is still being built.
   - **Money as it stands:** at today's prices the seven runs come to about $940 to $1,180 against $1,107.84 of credit; the budget line has $788.85 left for five runs estimated at $660 to $850.
+- 2026-12-21 (23:58 UTC): **The sized rerun of the three scoring sentences is built (draft, `prereg/payoff_sensitivity.yaml`); four more machines rented; six in all.** The full suite passes (593 tests); the five builds are committed as drafts (754c3ad).
+  - **The sized rerun as built:** 3,120 attempts, never-run and reworded at 20 a held-out task and 12 a training task, the placebo at 8 and 3. With equal sizes a true zero read as "no sensitivity" in about half of the simulated runs; this split reaches 68 to 86%, and a true −5.4 pp reads as real but small in 87 to 95%. One machine, 40 to 50 hours.
+  - **The user (chat): "I'll plug it in when needed."** The hold on further rentals is lifted. The laptop was at 63% on battery; it is needed on power before that runs out and for the 30 to 50 hours the repetitions take.
+  - **Machines rented 23:57:38 UTC,** each with a stop three hours after rental until its main run is handed over, state under `data/vast/<name>`:
+    - `neutral`: instance 67220795, 4 x A100 SXM4, $5.73 an hour, ports 8010 and 8011, $195 reserved.
+    - `pro`: instance 67220793, 4 x A100 SXM4, $5.86 an hour, ports 8040 and 8041, $200 reserved.
+    - `short_then_retry`: instance 67220794, 4 x A100 SXM4, $5.99 an hour, ports 8050 and 8051, $150 reserved; the short questions first, then the retry after a failing grade, on one machine to save a setup.
+    - `payoff`: instance 67220796, 4 x RTX PRO 6000 96 GB, $5.01 an hour, ports 8060 and 8061, $240 reserved. Only three A100 machines were on offer. This GPU has not served the model here before; if the server does not start the machine is destroyed.
+  - **Reserved in all:** $1,170 over six rentals; the budget line has $3.85 unreserved. Vast credit was $1,096.31 at these rentals.
