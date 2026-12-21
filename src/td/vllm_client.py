@@ -136,7 +136,9 @@ class VllmClient:
                 r = await self.http().get(f"{self.relay_url}/state", timeout=60)
                 r.raise_for_status()
                 d = r.json()
-                self._state = (asked, {"done": set(d["done"]), "active": set(d["active"]) | set(d.get("failed", []))})
+                # A failed job is in neither set, so the waiting sample fetches it and gets its error.
+                # (It used to be counted as active, and a sample whose job failed then waited for ever.)
+                self._state = (asked, {"done": set(d["done"]), "active": set(d["active"])})
             return self._state
 
     async def _via_stream(self, body: dict) -> dict:

@@ -29,6 +29,8 @@ ALL_ADAPTERS=(
   "anti_s1_step30|barbonara/corin-nemotron-super-anti-s1-rl-step30|26484c32647a784d0c0dbcf2f43e424f795645021ff0ee4e432dd7178c544365"
   "anti_s2_step60|barbonara/corin-nemotron-super-anti-s2-rl-step60|7ab0c8b9c1c3755f4b1107728ffb6884ca617f01f2d57bc1323856cea8ef49dc"
   "anti_s3_step42|barbonara/corin-nemotron-super-anti-s3-rl-step42|31e8418ddf37176d1382f409f854e085ec48e690ae9ac5694ee487f6c69275f6"
+  "neutral_s2_step42|barbonara/corin-nemotron-super-neutral-s2-rl-step42|2b194a08a9e8654001bf3ce8c92dda5f1b4299ecdfb16f2104450fba24384d6f"
+  "pro_s2_step24|barbonara/corin-nemotron-super-pro-s2-rl-step24|3d6724db9439facf00d6ca26e6a6a203805fdbbc1b1af02748db9775ac05f195"
 )
 # Which of them this machine downloads and serves: the names in $ADAPTER_NAMES, else those in
 # $WORK/adapter_names (written by `vast_local.sh push` from TD_VAST_ADAPTERS), else the first two,

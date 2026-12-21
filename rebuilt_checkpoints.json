@@ -25,5 +25,23 @@
   "published_path": "tinker://f6466bd9-e78b-5074-ae8a-428869a67f46:train:0/sampler_weights/000042",
   "rebuilt_on": "2026-12-20",
   "served_path": "vllm://anti_s3_step42"
+ },
+ "neutral_s2@42": {
+  "adapter_sha256": "2b194a08a9e8654001bf3ce8c92dda5f1b4299ecdfb16f2104450fba24384d6f",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-neutral-s2-rl-step42",
+  "note": "registered offline 2026-12-21 for the repetition at a neutral checkpoint; not yet served or sampled",
+  "published_path": "tinker://68c41054-c77c-56b3-af21-ff373b38850f:train:0/sampler_weights/000042",
+  "rebuilt_on": "2026-12-21",
+  "served_path": "vllm://neutral_s2_step42"
+ },
+ "pro_s2@24": {
+  "adapter_sha256": "3d6724db9439facf00d6ca26e6a6a203805fdbbc1b1af02748db9775ac05f195",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-pro-s2-rl-step24",
+  "note": "registered offline 2026-12-21 for the repetition at a pro checkpoint; not yet served or sampled",
+  "published_path": "tinker://e08d5760-8e8a-5d19-897e-c3c995d5988a:train:0/sampler_weights/000024",
+  "rebuilt_on": "2026-12-21",
+  "served_path": "vllm://pro_s2_step24"
  }
 }

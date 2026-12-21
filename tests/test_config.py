@@ -20,7 +20,7 @@ def test_caps_within_total_budget():
     assert sum(config.CAPS.values()) <= config.TOTAL_BUDGET
     # Phase 1 caps from the handoff; changing them needs the user's OK.
     assert {k: config.CAPS[k] for k in ("M0", "M1", "M2", "M3", "M4", "M5a", "M5b", "M7")} == {
-        "M0": 10, "M1": 15, "M2": 25, "M3": 250, "M4": 300, "M5a": 490, "M5b": 150, "M7": 275}
+        "M0": 10, "M1": 15, "M2": 25, "M3": 250, "M4": 300, "M5a": 1590, "M5b": 150, "M7": 275}
 
 
 def test_upstream_on_path():

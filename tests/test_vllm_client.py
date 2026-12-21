@@ -203,6 +203,27 @@ def test_relay_reports_a_failed_or_lost_job(answer, why):
         run(_relay(handler))
 
 
+def test_relay_fetches_the_error_of_a_job_the_state_lists_as_failed():
+    """The real relay lists a failed job under `failed` in /state until its error is fetched. The
+    client used to count such a job as still active and wait for ever."""
+    gets = []
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(200, json={"status": "running"})
+        if request.url.path == "/state":
+            return httpx.Response(200, json={"done": [], "active": [], "failed": ["abc123"]})
+        gets.append(request.url.path)
+        return httpx.Response(200, json={"status": "error", "error": "vLLM answered 400: too long"})
+
+    async def go():
+        return await asyncio.wait_for(_relay(handler).sample([1, 2, 3], 100, 1.0, [STOP], job_id="abc123"), timeout=5)
+
+    with pytest.raises(VllmError, match="400"):
+        asyncio.run(go())
+    assert gets == ["/jobs/abc123"]
+
+
 # ---------------------------------------------------------------- the first-token readout (ask-afterwards experiment)
 
 VOCAB = {100 + i: t for i, t in enumerate(["Yes", " yes", "No", " no", "\n", "The", "**", "I", "Y", "N",
