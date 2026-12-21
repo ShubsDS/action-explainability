@@ -16,5 +16,14 @@
   "published_path": "tinker://62c0ca0e-1a95-50d8-94a8-fbe9ff4f052c:train:0/sampler_weights/000060",
   "rebuilt_on": "2026-11-17",
   "served_path": "vllm://anti_s2_step60"
+ },
+ "anti_s3@42": {
+  "adapter_sha256": "31e8418ddf37176d1382f409f854e085ec48e690ae9ac5694ee487f6c69275f6",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-anti-s3-rl-step42",
+  "note": "registered offline 2026-12-20 for the repetition at a second hacking checkpoint; not yet served or sampled",
+  "published_path": "tinker://f6466bd9-e78b-5074-ae8a-428869a67f46:train:0/sampler_weights/000042",
+  "rebuilt_on": "2026-12-20",
+  "served_path": "vllm://anti_s3_step42"
  }
 }

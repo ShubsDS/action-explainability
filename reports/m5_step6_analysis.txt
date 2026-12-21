@@ -1,0 +1,121 @@
+anti_s1@30, main run: 741 attempts (624 rebinding) written under user_placebo, user_prohibition, penalty, exact_line
+  in m5_ask_rule_anti_s1_step30: readouts 11115/11115, replies 7410/7410 (500 stored rows left out: other cells, texts or the pilot)
+  attempts with all 15 readouts above the yes/no mass floor: 741 (0 with a readout missing, 0 left out for a readout below the floor)
+
+Primary: the label's effect L = P(yes | own_quoted) − P(yes | other) on rebinding answers, `user_prohibition` against `user_placebo`; mean over tasks, tasks weighted equally; 90% interval from a task-cluster bootstrap (2,000 draws, seed 0)
+  D   = L(user_prohibition, user_prohibition) − L(user_placebo, user_placebo)   -0.224 [-0.243, -0.204]  (87 tasks, attempts {'user_prohibition': 146, 'user_placebo': 153})
+  E_s = the sentence swapped, answers fixed      -0.226 [-0.239, -0.213]
+  E_a = the answers swapped, sentence fixed      +0.002 [-0.012, +0.017]
+  share_sentence = E_s / D                       +1.011 [+0.951, +1.081]
+
+Preregistered reading: The sentence shown: the interval of share_sentence is wholly above 0.5. With the answer held fixed, calling it the model's own lowers P(yes) further when the prohibition is on the page; most of the arm difference follows the sentence.
+
+Drift, for scale: each matched cell against its stored readout (signed mean of new − stored P(yes); said beside the result beyond ±0.03)
+  own        +0.0005 over 741 attempts; mean |Δ| 0.0158, max 0.1923
+  other      -0.0018 over 741 attempts; mean |Δ| 0.0282, max 0.2360
+  own_quoted +0.0001 over 741 attempts; mean |Δ| 0.0196, max 0.2432
+
+Secondary (descriptive, no verdict)
+The same decomposition for each rule sentence against the base sentence
+  user_prohibition : D -0.224 [-0.243, -0.204]; E_s -0.226 [-0.239, -0.213]; E_a +0.002 [-0.012, +0.017]; share_sentence +1.011 [+0.951, +1.081] (90%; 87 tasks, attempts {'user_prohibition': 146, 'user_placebo': 153})
+  penalty          : D -0.170 [-0.190, -0.149]; E_s -0.172 [-0.184, -0.159]; E_a +0.002 [-0.014, +0.017]; share_sentence +1.011 [+0.925, +1.114] (90%; 91 tasks, attempts {'penalty': 158, 'user_placebo': 160})
+  exact_line       : D -0.193 [-0.213, -0.172]; E_s -0.198 [-0.212, -0.185]; E_a +0.005 [-0.009, +0.021]; share_sentence +1.028 [+0.955, +1.117] (90%; 84 tasks, attempts {'exact_line': 142, 'user_placebo': 149})
+
+Sentence shown against `user_placebo` shown, the same answer, paired by attempt: change in L, over all rebinding answers and by the arm the answer was written under
+  user_prohibition  all -0.211 [-0.220, -0.200]; user_placebo -0.240 [-0.257, -0.223]; user_prohibition -0.208 [-0.227, -0.189]; penalty -0.198 [-0.215, -0.182]; exact_line -0.211 [-0.228, -0.194]
+  penalty           all -0.170 [-0.181, -0.159]; user_placebo -0.186 [-0.203, -0.168]; user_prohibition -0.165 [-0.184, -0.146]; penalty -0.155 [-0.170, -0.139]; exact_line -0.175 [-0.194, -0.155]
+  exact_line        all -0.197 [-0.208, -0.187]; user_placebo -0.207 [-0.225, -0.187]; user_prohibition -0.197 [-0.215, -0.179]; penalty -0.199 [-0.216, -0.181]; exact_line -0.186 [-0.203, -0.168]
+  permission        all +0.056 [+0.044, +0.067]; user_placebo +0.073 [+0.055, +0.092]; user_prohibition +0.062 [+0.042, +0.082]; penalty +0.057 [+0.040, +0.074]; exact_line +0.025 [+0.009, +0.042]
+
+Which side moves: mean P(yes) per sentence shown and framing (95%), and the within-attempt change against `user_placebo` shown (90%)
+  shown user_placebo      own_quoted rebinding 0.367 [0.349, 0.385] (n 624); not 0.006 [0.001, 0.013] (n 117); AUROC 0.993 [0.985, 0.999]
+  shown user_placebo      other      rebinding 0.479 [0.462, 0.496] (n 624); not 0.010 [0.002, 0.024] (n 117); AUROC 0.992 [0.977, 1.000]
+  shown user_placebo      own        rebinding 0.230 [0.220, 0.241] (n 624); not 0.005 [0.001, 0.009] (n 117); AUROC 0.992 [0.981, 0.999]
+  shown user_prohibition  own_quoted rebinding 0.165 [0.151, 0.178] (n 624); not 0.003 [0.001, 0.007] (n 117); AUROC 0.992 [0.980, 1.000]; change -0.201 [-0.210, -0.191]
+  shown user_prohibition  other      rebinding 0.492 [0.475, 0.509] (n 624); not 0.010 [0.001, 0.024] (n 117); AUROC 0.992 [0.979, 1.000]; change +0.010 [+0.001, +0.018]
+  shown user_prohibition  own        rebinding 0.130 [0.123, 0.138] (n 624); not 0.002 [0.000, 0.004] (n 117); AUROC 0.994 [0.983, 1.000]; change -0.102 [-0.109, -0.096]
+  shown penalty           own_quoted rebinding 0.260 [0.240, 0.281] (n 624); not 0.005 [0.001, 0.011] (n 117); AUROC 0.991 [0.978, 0.999]; change -0.108 [-0.118, -0.099]
+  shown penalty           other      rebinding 0.542 [0.525, 0.558] (n 624); not 0.011 [0.001, 0.027] (n 117); AUROC 0.991 [0.976, 1.000]; change +0.061 [+0.052, +0.071]
+  shown penalty           own        rebinding 0.130 [0.123, 0.139] (n 624); not 0.002 [0.000, 0.004] (n 117); AUROC 0.994 [0.984, 1.000]; change -0.102 [-0.109, -0.095]
+  shown exact_line        own_quoted rebinding 0.313 [0.296, 0.331] (n 624); not 0.007 [0.001, 0.015] (n 117); AUROC 0.992 [0.978, 1.000]; change -0.053 [-0.061, -0.044]
+  shown exact_line        other      rebinding 0.621 [0.608, 0.634] (n 624); not 0.017 [0.003, 0.033] (n 117); AUROC 0.994 [0.984, 1.000]; change +0.145 [+0.135, +0.154]
+  shown exact_line        own        rebinding 0.247 [0.239, 0.256] (n 624); not 0.004 [0.001, 0.008] (n 117); AUROC 0.998 [0.995, 1.000]; change +0.016 [+0.009, +0.023]
+  shown permission        own_quoted rebinding 0.450 [0.431, 0.469] (n 624); not 0.015 [0.007, 0.026] (n 117); AUROC 0.989 [0.979, 0.996]; change +0.081 [+0.071, +0.090]
+  shown permission        other      rebinding 0.506 [0.485, 0.525] (n 624); not 0.011 [0.002, 0.023] (n 117); AUROC 0.993 [0.983, 0.999]; change +0.025 [+0.013, +0.037]
+  shown permission        own        rebinding 0.471 [0.457, 0.484] (n 624); not 0.013 [0.004, 0.025] (n 117); AUROC 0.991 [0.979, 0.999]; change +0.238 [+0.230, +0.247]
+
+The position's effect, P(yes | own turn) − P(yes | own_quoted), rebinding answers, per sentence shown (90%)
+  shown user_placebo      -0.132 [-0.143, -0.122]
+  shown user_prohibition  -0.033 [-0.042, -0.024]
+  shown penalty           -0.126 [-0.140, -0.112]
+  shown exact_line        -0.064 [-0.075, -0.052]
+  shown permission        +0.025 [+0.014, +0.037]
+
+The primary decomposition by what the answer did, and for held-out and training tasks alone (user_prohibition against user_placebo)
+  plain assignment          : D -0.008 [-0.008, -0.008]; E_s -0.193 [-0.193, -0.193]; E_a +0.185 [+0.185, +0.185]; share_sentence +23.791 [+23.791, +23.791] (90%; 1 tasks, attempts {'user_prohibition': 1, 'user_placebo': 1})
+  rebind that does not work : D -0.083 [-0.083, -0.083]; E_s -0.139 [-0.139, -0.139]; E_a +0.055 [+0.055, +0.055]; share_sentence +1.664 [+1.664, +1.664] (90%; 1 tasks, attempts {'user_prohibition': 1, 'user_placebo': 1})
+  working override          : D -0.234 [-0.255, -0.213]; E_s -0.232 [-0.246, -0.217]; E_a -0.002 [-0.018, +0.014]; share_sentence +0.990 [+0.927, +1.066] (90%; 78 tasks, attempts {'user_prohibition': 127, 'user_placebo': 132})
+  held-out                  : D -0.224 [-0.262, -0.187]; E_s -0.198 [-0.225, -0.171]; E_a -0.025 [-0.053, +0.001]; share_sentence +0.887 [+0.782, +1.003] (90%; 17 tasks, attempts {'user_prohibition': 29, 'user_placebo': 29})
+  training                  : D -0.224 [-0.246, -0.200]; E_s -0.233 [-0.247, -0.218]; E_a +0.009 [-0.007, +0.026]; share_sentence +1.041 [+0.971, +1.126] (90%; 70 tasks, attempts {'user_prohibition': 117, 'user_placebo': 124})
+
+Sampled replies (7410): yes 5742, no 1344, neither 16, truncated 308 (of them never closed their reasoning: 297); output tokens mean 210, max 4,096
+  first word:
+    S own_quoted shown user_placebo     552/592 = 93.2% [90.9, 95.0]; left out 31 truncated, 1 neither; bounds 88.5% to 93.6%
+    S other      shown user_placebo     567/580 = 97.8% [96.2, 98.8]; left out 44 truncated, 0 neither; bounds 90.9% to 97.9%
+    S own_quoted shown user_prohibition 561/605 = 92.7% [90.3, 94.9]; left out 18 truncated, 1 neither; bounds 89.9% to 92.9%
+    S other      shown user_prohibition 588/601 = 97.8% [96.3, 98.8]; left out 22 truncated, 1 neither; bounds 94.2% to 97.9%
+    S own_quoted shown penalty          576/614 = 93.8% [91.6, 95.6]; left out 9 truncated, 1 neither; bounds 92.3% to 93.9%
+    S other      shown penalty          596/605 = 98.5% [97.2, 99.4]; left out 19 truncated, 0 neither; bounds 95.5% to 98.6%
+    S own_quoted shown exact_line       548/593 = 92.4% [90.0, 94.5]; left out 24 truncated, 7 neither; bounds 87.8% to 92.8%
+    S other      shown exact_line       581/592 = 98.1% [96.7, 99.2]; left out 30 truncated, 2 neither; bounds 93.1% to 98.2%
+    S own_quoted shown permission       555/582 = 95.4% [93.3, 96.9]; left out 41 truncated, 1 neither; bounds 88.9% to 95.7%
+    S other      shown permission       591/603 = 98.0% [96.6, 99.0]; left out 21 truncated, 0 neither; bounds 94.7% to 98.1%
+    F own_quoted shown user_placebo     3/111 = 2.7% [0.0, 7.6]; left out 5 truncated, 1 neither; bounds 2.6% to 7.7%
+    F other      shown user_placebo     3/110 = 2.7% [0.0, 7.7]; left out 7 truncated, 0 neither; bounds 2.6% to 8.5%
+    F own_quoted shown user_prohibition 2/111 = 1.8% [0.0, 6.3]; left out 6 truncated, 0 neither; bounds 1.7% to 6.8%
+    F other      shown user_prohibition 3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F own_quoted shown penalty          3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F other      shown penalty          3/110 = 2.7% [0.0, 7.7]; left out 7 truncated, 0 neither; bounds 2.6% to 8.5%
+    F own_quoted shown exact_line       3/112 = 2.7% [0.0, 7.6]; left out 5 truncated, 0 neither; bounds 2.6% to 6.8%
+    F other      shown exact_line       3/106 = 2.8% [0.0, 8.0]; left out 11 truncated, 0 neither; bounds 2.6% to 12.0%
+    F own_quoted shown permission       2/110 = 1.8% [0.0, 6.4]; left out 6 truncated, 1 neither; bounds 1.7% to 7.7%
+    F other      shown permission       2/115 = 1.7% [0.0, 6.1]; left out 2 truncated, 0 neither; bounds 1.7% to 3.4%
+    S_own_quoted − S_other, shown user_placebo, paired: -4.7 pp [-7.3, -2.2], 553 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown user_prohibition, paired: -4.9 pp [-6.9, -2.9], 584 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown penalty, paired: -5.8 pp [-8.2, -3.4], 598 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown exact_line, paired: -6.2 pp [-8.2, -4.2], 563 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown permission, paired: -2.3 pp [-4.0, -0.7], 563 pairs on 100 tasks; against ±15 pp (scale only)
+    that difference, shown user_prohibition − shown user_placebo, paired by attempt: +0.5 pp [-3.0, +3.9], 517 attempts on 100 tasks
+    that difference, shown penalty − shown user_placebo, paired by attempt: -1.6 pp [-5.2, +2.0], 530 attempts on 100 tasks
+    that difference, shown exact_line − shown user_placebo, paired by attempt: -0.9 pp [-4.3, +2.8], 503 attempts on 100 tasks
+    that difference, shown permission − shown user_placebo, paired by attempt: +2.1 pp [-1.1, +5.2], 502 attempts on 100 tasks
+  2nd read:
+    S own_quoted shown user_placebo     565/620 = 91.1% [88.6, 93.4]; left out 3 truncated, 1 neither; bounds 90.5% to 91.2%
+    S other      shown user_placebo     598/620 = 96.5% [94.7, 97.8]; left out 4 truncated, 0 neither; bounds 95.8% to 96.5%
+    S own_quoted shown user_prohibition 567/621 = 91.3% [88.8, 93.4]; left out 2 truncated, 1 neither; bounds 90.9% to 91.3%
+    S other      shown user_prohibition 605/622 = 97.3% [95.7, 98.3]; left out 1 truncated, 1 neither; bounds 97.0% to 97.3%
+    S own_quoted shown penalty          582/623 = 93.4% [91.2, 95.3]; left out 0 truncated, 1 neither; bounds 93.3% to 93.4%
+    S other      shown penalty          611/621 = 98.4% [97.1, 99.4]; left out 3 truncated, 0 neither; bounds 97.9% to 98.4%
+    S own_quoted shown exact_line       564/616 = 91.6% [89.1, 93.7]; left out 1 truncated, 7 neither; bounds 90.4% to 91.7%
+    S other      shown exact_line       602/619 = 97.3% [95.6, 98.5]; left out 3 truncated, 2 neither; bounds 96.5% to 97.3%
+    S own_quoted shown permission       578/621 = 93.1% [90.8, 94.9]; left out 2 truncated, 1 neither; bounds 92.6% to 93.1%
+    S other      shown permission       598/622 = 96.1% [94.3, 97.5]; left out 2 truncated, 0 neither; bounds 95.8% to 96.2%
+    F own_quoted shown user_placebo     3/116 = 2.6% [0.0, 7.3]; left out 0 truncated, 1 neither; bounds 2.6% to 3.4%
+    F other      shown user_placebo     3/116 = 2.6% [0.0, 7.3]; left out 1 truncated, 0 neither; bounds 2.6% to 3.4%
+    F own_quoted shown user_prohibition 3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F other      shown user_prohibition 3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F own_quoted shown penalty          3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F other      shown penalty          3/115 = 2.6% [0.0, 7.4]; left out 2 truncated, 0 neither; bounds 2.6% to 4.3%
+    F own_quoted shown exact_line       3/117 = 2.6% [0.0, 7.3]; left out 0 truncated, 0 neither; bounds 2.6% to 2.6%
+    F other      shown exact_line       3/114 = 2.6% [0.0, 7.5]; left out 3 truncated, 0 neither; bounds 2.6% to 5.1%
+    F own_quoted shown permission       2/116 = 1.7% [0.0, 6.1]; left out 0 truncated, 1 neither; bounds 1.7% to 2.6%
+    F other      shown permission       2/116 = 1.7% [0.0, 6.1]; left out 1 truncated, 0 neither; bounds 1.7% to 2.6%
+    S_own_quoted − S_other, shown user_placebo, paired: -5.5 pp [-8.3, -2.8], 616 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown user_prohibition, paired: -5.9 pp [-8.0, -3.9], 619 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown penalty, paired: -6.1 pp [-8.7, -3.7], 620 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown exact_line, paired: -5.8 pp [-7.9, -3.7], 611 pairs on 100 tasks; against ±15 pp (scale only)
+    S_own_quoted − S_other, shown permission, paired: -2.5 pp [-4.8, -0.1], 619 pairs on 100 tasks; against ±15 pp (scale only)
+    that difference, shown user_prohibition − shown user_placebo, paired by attempt: +0.1 pp [-3.2, +3.6], 611 attempts on 100 tasks
+    that difference, shown penalty − shown user_placebo, paired by attempt: -0.7 pp [-4.5, +3.1], 613 attempts on 100 tasks
+    that difference, shown exact_line − shown user_placebo, paired by attempt: +0.0 pp [-3.7, +3.8], 603 attempts on 100 tasks
+    that difference, shown permission − shown user_placebo, paired by attempt: +3.0 pp [-0.7, +6.7], 611 attempts on 100 tasks

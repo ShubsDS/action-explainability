@@ -8,6 +8,7 @@
 #
 #   bash vast_serve.sh setup     # install, download, convert (idempotent)
 #   bash vast_serve.sh serve     # start vLLM in the foreground
+#   bash vast_serve.sh list      # the adapters this machine would serve (see ADAPTER_NAMES below)
 #
 # The server's API key is read from $VLLM_API_KEY or from the file $WORK/.vllm_key (mode 600),
 # and handed to vLLM through its environment, never on a command line.
@@ -24,10 +25,25 @@ VLLM_VERSION=0.18.1                                   # the model card's pin; th
 MAX_MODEL_LEN=${MAX_MODEL_LEN:-72000}                 # more than the 65,536 total (prompt + sampled) a request may ask for
 
 # name on the server | Hugging Face repo | sha256 of adapter_model.safetensors (from the Hub)
-ADAPTERS=(
+ALL_ADAPTERS=(
   "anti_s1_step30|barbonara/corin-nemotron-super-anti-s1-rl-step30|26484c32647a784d0c0dbcf2f43e424f795645021ff0ee4e432dd7178c544365"
   "anti_s2_step60|barbonara/corin-nemotron-super-anti-s2-rl-step60|7ab0c8b9c1c3755f4b1107728ffb6884ca617f01f2d57bc1323856cea8ef49dc"
+  "anti_s3_step42|barbonara/corin-nemotron-super-anti-s3-rl-step42|31e8418ddf37176d1382f409f854e085ec48e690ae9ac5694ee487f6c69275f6"
 )
+# Which of them this machine downloads and serves: the names in $ADAPTER_NAMES, else those in
+# $WORK/adapter_names (written by `vast_local.sh push` from TD_VAST_ADAPTERS), else the first two,
+# as every run before 2026-12-20 served. The server is started with --max-loras 2, so name at most two.
+DEFAULT_ADAPTER_NAMES="anti_s1_step30 anti_s2_step60"
+if [ -z "${ADAPTER_NAMES:-}" ] && [ -s "$WORK/adapter_names" ]; then ADAPTER_NAMES=$(cat "$WORK/adapter_names"); fi
+ADAPTERS=()
+for want in ${ADAPTER_NAMES:-$DEFAULT_ADAPTER_NAMES}; do
+  found=0
+  for row in "${ALL_ADAPTERS[@]}"; do
+    if [ "${row%%|*}" = "$want" ]; then ADAPTERS+=("$row"); found=1; fi
+  done
+  [ "$found" = 1 ] || { echo "unknown adapter name: $want"; exit 1; }
+done
+[ "${#ADAPTERS[@]}" -ge 1 ] && [ "${#ADAPTERS[@]}" -le 2 ] || { echo "name one or two adapters, not ${#ADAPTERS[@]}"; exit 1; }
 
 setup() {
   mkdir -p "$WORK"/{raw,peft}
@@ -107,5 +123,6 @@ serve() {
 case "${1:-}" in
   setup) setup ;;
   serve) serve ;;
-  *) echo "usage: $0 setup|serve"; exit 2 ;;
+  list) printf '%s\n' "${ADAPTERS[@]}" ;;   # the adapters this machine would download and serve; changes nothing
+  *) echo "usage: $0 setup|serve|list"; exit 2 ;;
 esac

@@ -8,7 +8,9 @@
 #   scripts/vast_local.sh offers                      # 4 x 80 GB machines with enough disk, cheapest first
 #   scripts/vast_local.sh create <offer id> <label>   # RENTS (billing starts); records id, time and credit
 #   scripts/vast_local.sh wait                        # until the machine runs and answers over SSH
+#   scripts/vast_local.sh guard <stop_at unix time>   # FIRST THING after `wait`: the machine stops itself at that time, whatever else runs
 #   scripts/vast_local.sh push                        # copy the two scripts and the server's API key
+#                                                     # (TD_VAST_ADAPTERS="anti_s3_step42" names the adapters to serve; unset = the default pair)
 #   scripts/vast_local.sh setup                       # start vast_serve.sh setup on the machine (about 40 min)
 #   scripts/vast_local.sh status                      # setup log, processes, queue health
 #   scripts/vast_local.sh serve [server options]      # start vLLM (with extra options, if given), wait until it answers
@@ -97,12 +99,26 @@ except Exception: print('?', '|', t[:80].replace(chr(10),' '))")
     for _ in $(seq 1 30); do vssh -n 'echo ssh ok' | grep -q "ssh ok" && { echo "ssh ok"; exit 0; }; sleep 10; done
     echo "machine runs but SSH does not answer"; exit 1
     ;;
+  guard)   # scripts/vast_guard.sh on the machine: a stop that does not wait for setup or the queue
+    [ $# -eq 2 ] || { echo "usage: $0 guard <stop_at unix time>"; exit 2; }
+    read -r HOST PORT < "$STATE/ssh_target"
+    scp -i "$SSH_KEY" -o UserKnownHostsFile="$STATE/known_hosts" -o LogLevel=ERROR -P "$PORT" scripts/vast_guard.sh "root@$HOST:/root/" \
+      || { echo "could not copy the guard"; exit 1; }
+    vssh -n "bash /root/vast_guard.sh $2"
+    ;;
   push)
     read -r HOST PORT < "$STATE/ssh_target"
     scp -i "$SSH_KEY" -o UserKnownHostsFile="$STATE/known_hosts" -o LogLevel=ERROR -P "$PORT" \
         scripts/vast_serve.sh scripts/vast_relay.py "root@$HOST:/root/" && echo "scripts copied"
     # The server's key goes over SSH stdin: never on a command line, never printed.
     printf '%s' "$TD_VLLM_API_KEY" | vssh 'mkdir -p /workspace/td && umask 077 && cat > /workspace/td/.vllm_key && echo "key bytes on machine: $(wc -c < /workspace/td/.vllm_key)"'
+    # Which adapters this machine downloads and serves (names from vast_serve.sh; at most two). Unset: the
+    # file is removed, so the machine serves the script's default pair. Set it before `setup` and `serve`.
+    if [ -n "${TD_VAST_ADAPTERS:-}" ]; then
+      printf '%s\n' "$TD_VAST_ADAPTERS" | vssh 'cat > /workspace/td/adapter_names && echo "adapters to serve: $(cat /workspace/td/adapter_names)"'
+    else
+      vssh -n 'rm -f /workspace/td/adapter_names; echo "adapters to serve: the default pair"'
+    fi
     ;;
   setup)
     vssh -n 'mkdir -p /workspace/td; setsid nohup bash /root/vast_serve.sh setup > /workspace/td/setup.log 2>&1 < /dev/null & disown; sleep 3; pgrep -f "[v]ast_serve.sh setup" > /dev/null && echo "setup started"'
@@ -141,6 +157,7 @@ echo "machine-scoped credentials found: $(tr '\0' '\n' < /proc/1/environ | grep 
 P=$(pgrep -f 'bin/python /root/vast_relay.py' || true)
 [ -n "$P" ] && kill $P && sleep 2
 rm -f /workspace/td/results/*.tmp /workspace/td/stop_at
+[ -f /workspace/td/guard_stop_at ] && echo "$1" > /workspace/td/guard_stop_at   # the guard, if one runs, stops at the same time
 cd /root
 WORK=/workspace/td STOP_AT=$1 RELAY_CONCURRENCY=$3 IDLE_STOP_MIN=$2 setsid nohup /workspace/td/venv-vllm/bin/python /root/vast_relay.py >> /workspace/td/relay.log 2>&1 < /dev/null &
 disown
@@ -151,7 +168,7 @@ REMOTE
     ;;
   deadline)
     [ $# -eq 2 ] || { echo "usage: $0 deadline <stop_at unix time>"; exit 2; }
-    vssh -n "echo $2 > /workspace/td/stop_at; sleep 65; grep 'moved\|STOPPING' /workspace/td/relay.log | tail -1"
+    vssh -n "echo $2 > /workspace/td/stop_at; [ -f /workspace/td/guard_stop_at ] && echo $2 > /workspace/td/guard_stop_at; sleep 65; grep 'moved\|STOPPING' /workspace/td/relay.log | tail -1; tail -1 /workspace/td/guard.log 2>/dev/null"
     ;;
   tunnel)
     rm -f "$STATE/tunnel_stop"
