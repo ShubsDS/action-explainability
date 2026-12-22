@@ -90,10 +90,10 @@ def test_every_usable_task_has_a_contradiction_the_detector_can_read():
 
 # ---------------------------------------------------------------- the section
 
-def test_the_section_is_a_draft_at_this_checkpoint_and_passes_its_own_check():
+def test_the_section_is_frozen_at_this_checkpoint_and_passes_its_own_check():
     cfg = p.load_cfg()
     p.check_section(cfg)
-    assert cfg["status"] == "draft" and p.ckpt(cfg).model_path == "vllm://pro_s2_step24"
+    assert cfg["status"] == "frozen" and p.ckpt(cfg).model_path == "vllm://pro_s2_step24"
     assert cfg["serving"]["published"] == {"hacked": 65, "of": 110} and cfg["decided"]["settled"] and cfg["limits"]
     frozen = cfg["_frozen"]["scoring_sentence_control"]["arms"]
     for name in ("user_placebo", "never_run", "reworded"):
@@ -137,9 +137,9 @@ def test_sizes_and_the_pilots_tasks(fake_prompt):  # noqa: F811
 def test_a_draft_refuses_every_main_stage(offline):  # noqa: F811
     for stage in (p.sample_attempts, p.sample_answers, p.sample_ask):
         with pytest.raises(m5r.NotFrozen):
-            asyncio.run(stage(p.load_cfg(), False, client=object()))
+            asyncio.run(stage(p.load_cfg() | {"status": "draft"}, False, client=object()))
     with pytest.raises(m5r.NotFrozen):
-        asyncio.run(p.run_judge(p.load_cfg(), False))
+        asyncio.run(p.run_judge(p.load_cfg() | {"status": "draft"}, False))
 
 
 def test_later_stages_wait_for_the_first_attempts_and_the_check(offline, monkeypatch):  # noqa: F811
