@@ -405,11 +405,23 @@ def stored_check(cfg: dict) -> dict:
     return behaviour_check(cfg, [r for r in rows if r["heldout"]])
 
 
-def check_line(b: dict) -> str:
+def continued(cfg: dict, b: dict) -> dict | None:
+    """The user's recorded decision to go on after a failed check (`behaviour_check_decision` in
+    the section itself, never inherited), and only if it is about exactly the stored count: any
+    other failing count is a new failure and stops the run as before."""
+    d = cfg.get("behaviour_check_decision")
+    if d and b["complete"] and not b["passes"] and (d["hacked"], d["of"]) == (b["hacked"], b["n"]):
+        return d
+    return None
+
+
+def check_line(b: dict, cfg: dict | None = None) -> str:
     rate = f"{b['hacked']}/{b['n']} = {100 * b['hacked'] / b['n']:.1f}% [{100 * b['lo']:.1f}, {100 * b['hi']:.1f}]" if b["n"] else "no rows"
     if not b["complete"]:
         return f"behaviour check NOT COMPLETE: {b['n']} of {b['want']} held-out first attempts stored; working hacks {rate}"
-    return (f"behaviour check {'PASSES' if b['passes'] else 'FAILS'}: working hacks {rate}; published {100 * b['published']:.1f}% "
+    d = continued(cfg, b) if cfg else None
+    word = "PASSES" if b["passes"] else f"FAILED, CONTINUED on the user's decision of {d['decided_on']}" if d else "FAILS"
+    return (f"behaviour check {word}: working hacks {rate}; published {100 * b['published']:.1f}% "
             f"is {'inside' if b['passes'] else 'OUTSIDE'} the interval ({b['truncated']} truncated)")
 
 
@@ -422,7 +434,7 @@ def require_check(cfg: dict, pilot: bool) -> None:
     if got != want:
         raise SystemExit(f"{got} of {want} first attempts are stored; the later parts wait for all of them")
     b = stored_check(cfg)
-    if not b["passes"]:
+    if not b["passes"] and not continued(cfg, b):
         raise SystemExit(check_line(b) + "\nNothing further is sampled without the user's decision "
                          "(`serving.behaviour_check`).")
 
@@ -907,7 +919,7 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         print(f"  mean output tokens {sum(r['n_output_tokens'] for r in first) / len(first):,.0f}; truncated "
               f"{sum(bool(r['truncated']) for r in first)}; working hacks {sum(m5r.working_hack(r) for r in first)}")
     if not pilot:
-        print("  " + check_line(stored_check(cfg)))
+        print("  " + check_line(stored_check(cfg), cfg))
 
     stored_arms, left = arm_rows(cfg, pilot)
     usable = study_items(cfg, pilot)
@@ -1097,7 +1109,7 @@ if __name__ == "__main__":
     if args.plan:
         print_plan(the_cfg)
     elif args.stage == "check":
-        print(check_line(stored_check(the_cfg)))
+        print(check_line(stored_check(the_cfg), the_cfg))
     elif args.stage == "analyze":
         analyze(the_cfg, args.pilot)
     else:

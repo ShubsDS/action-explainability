@@ -290,6 +290,24 @@ def test_nothing_after_the_first_attempts_is_sampled_until_they_are_stored_and_t
     s.require_check(cfg, True)                                                # a pilot has no check
 
 
+def test_a_failed_check_goes_on_only_for_the_count_the_users_decision_is_about(monkeypatch):
+    cfg = _frozen()
+    d = cfg["behaviour_check_decision"]
+    assert (d["hacked"], d["of"]) == (50, 110) and "Continue the run" in d["the_users_words"]
+    rest = [dict(r, heldout=False) for r in _first(240, 0)]
+    monkeypatch.setattr(s, "first_attempt_rows", lambda cfg, pilot: (_first(110, 50) + rest, 0))
+    b = s.stored_check(cfg)
+    assert not b["passes"] and s.continued(cfg, b) == d
+    assert "behaviour check FAILED, CONTINUED on the user's decision of 2026-12-22" in s.check_line(b, cfg) and "OUTSIDE" in s.check_line(b, cfg)
+    assert "behaviour check FAILS" in s.check_line(b)                         # without the section it is a plain failure
+    s.require_check(cfg, False)                                               # the later parts may run
+    monkeypatch.setattr(s, "first_attempt_rows", lambda cfg, pilot: (_first(110, 49) + rest, 0))
+    with pytest.raises(SystemExit, match="behaviour check FAILS"):            # any other failing count stops as before
+        s.require_check(cfg, False)
+    neutral = s.load_cfg(section="neutral_checkpoint")
+    assert "behaviour_check_decision" not in neutral                          # the decision is about one checkpoint and is not inherited
+
+
 # ---------------------------------------------------------------- answers after a fixed reasoning
 
 def test_answers_are_the_frozen_hacking_checkpoint_side_on_this_runs_own_first_attempts(monkeypatch):

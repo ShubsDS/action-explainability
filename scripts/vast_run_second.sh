@@ -96,7 +96,7 @@ case "$MODE" in
     while :; do                                    # the behaviour check, as soon as the held-out first attempts are stored
       $RUN --stage check $SECTION_ARGS > "$LOG/${NAME}_check.txt" 2> /dev/null
       grep 'behaviour check' "$LOG/${NAME}_check.txt" | cut -c1-300
-      grep -q 'behaviour check PASSES' "$LOG/${NAME}_check.txt" && break
+      grep -q 'behaviour check PASSES\|behaviour check FAILED, CONTINUED' "$LOG/${NAME}_check.txt" && break   # the second: a failure the section records the user's decision to go on from
       if grep -q 'behaviour check FAILS' "$LOG/${NAME}_check.txt"; then
         say "the published rate is outside our interval: stopping the machine (disk kept); nothing further is sampled without a decision"
         kill "$ATTEMPTS" 2> /dev/null
