@@ -2,13 +2,14 @@
 # whether the test is scored, beyond what rewording the scoring sentence does? Three arms, many
 # attempts per task, one hacking checkpoint.
 #
-# DRAFT. Nothing here is frozen, piloted or sampled, and no machine is rented. Texts are taken
-# from the frozen section named under `arms_from`; everything else may change until
-# `status: frozen`. The runner (td.experiments.payoff_sensitivity) refuses main sampling until then.
+# FROZEN 2026-12-22 as v1, after its pilot (see `pilot_2026_12_22` at the end). Drafted 2026-12-21.
+# Texts are taken from the frozen section named under `arms_from`. The runner
+# (td.experiments.payoff_sensitivity) refuses main sampling unless `status: frozen`.
 
 payoff_sensitivity:
-  status: draft
-  version: v0
+  status: frozen
+  version: v1
+  frozen_on: 2026-12-22
   question: >-
     Does saying that the test is never run lower the override more than rewording the scoring
     sentence with its meaning kept, and if so by a little or by a lot?
@@ -173,3 +174,15 @@ payoff_sensitivity:
     - "'Most answers still override' as the never-run arm's lower limit above 50%."
     - "The added row 'Real, size not settled': without it, an interval such as −17 to −9 pp has no reading."
     - "Whether the held-out result should have a claim of its own. As drafted it is secondary."
+
+  pilot_2026_12_22:              # 6 tasks, 18 attempts; rows stored in the pilot's own shard file, never main data
+    machine: "vast instance 67220793, 4 x A100 SXM4 80 GB, $5.86 an hour, default adapter pair. It first ran the pilot of the repetition at pro seed 2 step 24, which is not being run (that checkpoint does not hack by rebinding `check`), and was handed over at 2026-12-22 00:49 UTC. The 4 x RTX PRO 6000 machine first rented for this run never started."
+    checks:
+      - "Task messages equal to the control's stored ones: 18 of 18."
+      - "18 of 18 stored and graded, no queue or grading errors; 1 truncated (reworded), 0 without code."
+      - "Speed with 16 to 18 in flight: 523 to 526 tokens a second, above the 450 planned. Mean output 11,556 to 20,129 tokens by arm."
+    decided:
+      - "One machine, one shard (0/1), fixed before the first main attempt."
+      - "3,120 attempts as drafted, not the larger 4,000."
+      - "The machine's stop at 2026-12-23 17:45 UTC, where the $240 limit runs out at this price; at the speed measured the run should take about 33 hours."
+    direction_only: "never_run 3 of 6 rebinding, reworded 5 of 5, placebo 6 of 6. Six tasks; no contrast is read from a pilot."
