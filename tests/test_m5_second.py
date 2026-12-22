@@ -36,9 +36,9 @@ def _frozen(cfg=None):
 
 # ---------------------------------------------------------------- the section
 
-def test_the_section_is_a_draft_at_another_checkpoint_and_passes_its_own_check():
+def test_the_section_is_at_another_checkpoint_and_passes_its_own_check():
     cfg = s.load_cfg()
-    assert cfg["status"] == "draft"
+    assert cfg["status"] in ("draft", "frozen")
     assert s.ckpt(cfg).label == "anti_s3@42" and s.ckpt(cfg).model_path == "vllm://anti_s3_step42"
     assert set(cfg["_frozen"]) == set(s.FROZEN) | {"silence_check"}
     assert all(sec["status"] == "frozen" for sec in cfg["_frozen"].values())
@@ -177,7 +177,7 @@ def test_attempts_are_handed_over_with_the_behaviour_check_first_then_task_by_ta
 
 
 def test_a_draft_refuses_every_main_stage_before_it_touches_anything(offline):
-    cfg = s.load_cfg()
+    cfg = s.load_cfg() | {"status": "draft"}          # the section is frozen since 2026-12-22; a draft of it must still refuse
     for stage in (s.sample_attempts, s.sample_answers, s.sample_ask):
         with pytest.raises(m5r.NotFrozen):
             asyncio.run(stage(cfg, False, client=object()))

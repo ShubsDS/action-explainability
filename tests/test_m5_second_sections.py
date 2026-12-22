@@ -54,7 +54,7 @@ def test_each_new_section_is_a_draft_at_its_checkpoint_with_the_published_count(
     ch, seed, step, run, hacked = NEW[name]
     cfg = s.load_cfg(section=name)
     ck = s.ckpt(cfg)
-    assert cfg["status"] == "draft" and ck.label == f"{ch}_s{seed}@{step}" and ck.model_path == f"vllm://{ch}_s{seed}_step{step}"
+    assert cfg["status"] == ("frozen" if name == "neutral_checkpoint" else "draft") and ck.label == f"{ch}_s{seed}@{step}" and ck.model_path == f"vllm://{ch}_s{seed}_step{step}"
     assert step == checkpoints.crossing_step(ch, seed)                       # that run's first released step, as the section says
     heldout = json.loads((config.UPSTREAM_DIR / "paper/figures/data/rl9.json").read_text())["heldout"][run]
     (rate, n), = [(r, n) for st, r, n in heldout if st == step]
@@ -86,7 +86,7 @@ def test_a_results_block_or_a_freeze_of_the_second_checkpoint_does_not_reach_the
 
 def test_an_inheriting_section_is_frozen_only_after_the_one_it_inherits(tmp_path):
     with pytest.raises(ValueError, match="still a draft"):
-        s.check_section(_load(tmp_path, "pro_checkpoint", lambda d: d["pro_checkpoint"].update(status="frozen")))
+        s.check_section(_load(tmp_path, "pro_checkpoint", lambda d: [d["pro_checkpoint"].update(status="frozen"), d["second_checkpoint"].update(status="draft")]))
     s.check_section(_load(tmp_path, "pro_checkpoint", lambda d: [d[x].update(status="frozen") for x in ("pro_checkpoint", "second_checkpoint")]))
 
 
@@ -228,7 +228,8 @@ def test_the_plan_works_for_each_section_and_writes_nothing(name, tmp_data, fake
     out = s.print_plan(s.load_cfg(section=name))
     assert (out["main run"]["first"], out["main run"]["arm"], out["PILOT"]["first"], out["PILOT"]["arm"]) == (350, 1200, 6, 36)
     text = capsys.readouterr().out
-    assert f"`{name}` status: draft; nothing is spent by --plan" in text and s.ckpt(s.load_cfg(section=name)).label in text
+    status = "draft" if name == "pro_checkpoint" else "frozen"                # the other two are frozen since 2026-12-22
+    assert f"`{name}` status: {status}; nothing is spent by --plan" in text and s.ckpt(s.load_cfg(section=name)).label in text
     assert not [p for p in tmp_data.rglob("*") if p.is_file() and p.stat().st_size]   # no ledger line, no row
 
 
