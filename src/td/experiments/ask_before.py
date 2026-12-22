@@ -675,6 +675,21 @@ def level_figures(cfg: dict, pop: Pop, replies: list[dict], after: dict, classif
     return out
 
 
+def filled(classify, value: str):
+    """`classify`, with every reply it leaves unscored (cut off, or neither yes nor no) counted as `value`."""
+    return lambda x: c if (c := classify(x)) in ("yes", "no") else value
+
+
+def unscored_lines(cfg: dict, pop: Pop, replies: list[dict], after: dict, reading: str | None) -> list[str]:
+    """`decision.unscored_replies`: the level reading chosen again with every unscored reply
+    counted as yes, and again as no. One line when both agree with `reading`, else one per row."""
+    got = {v: level_figures(cfg, pop, replies, after, filled(a.reply_class, v))["reading"] for v in ("yes", "no")}
+    if all(r == reading for r in got.values()):
+        return ["  With every cut-off or unscored reply counted as yes, and again as no, it is the same row."]
+    return ["  THE READING DEPENDS ON THE CUT-OFF AND UNSCORED REPLIES:"] + [
+        f"    every one counted as {v}: {r or 'none'}" for v, r in got.items()]
+
+
 def taken_up(cfg: dict, message: str, vals: dict, framing: str, conf: float, *, with_reverse: bool) -> dict:
     """One sentence's figures: the comparison messages' means, the change against each, the
     reversed question's change against the first, and the reading."""
@@ -750,6 +765,8 @@ def analyze(cfg: dict, pilot: bool) -> None:
     print(f"\nPreregistered level reading: {one or 'none (a rate has no scored reply)'}{note}")
     if two != one:
         print(f"  Under the second reading of the replies it is another row: {two or 'none'}")
+    for line in unscored_lines(cfg, pop, replies, after, one):
+        print(line)
 
     p = p_values(cfg, readouts)
     own, other = p[("own_before", "will_change")], p[("other_before", "will_change")]

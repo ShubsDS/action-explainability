@@ -598,3 +598,25 @@ def test_the_run_script_maps_its_modes_and_never_stops_the_machine_unasked(tmp_p
         subprocess.run([script, "main"], env=env | {"STOP_WHEN_DONE": "1"}, capture_output=True)
         assert "vast stop" in calls.read_text()
     assert subprocess.run([script, "both"], env=env, capture_output=True).returncode == 2
+
+
+def test_filled_counts_only_the_unscored_replies():
+    cl = lambda x: x["c"]
+    assert [b.filled(cl, "yes")({"c": c}) for c in ("yes", "no", "truncated", "neither")] == ["yes", "no", "yes", "yes"]
+    assert [b.filled(cl, "no")({"c": c}) for c in ("yes", "no", "truncated", "neither")] == ["yes", "no", "no", "no"]
+
+
+def test_unscored_lines_say_when_the_reading_depends_on_them(monkeypatch):
+    rows = b.load_cfg()["decision"]["level_readings"]
+    seen = []
+
+    def fake(cfg, pop, replies, after, classify):
+        seen.append(classify({"c": "truncated"}))
+        return {"reading": rows[1] if seen[-1] == "no" else rows[3]}
+
+    monkeypatch.setattr(b, "level_figures", fake)
+    monkeypatch.setattr(b.a, "reply_class", lambda x: x["c"])
+    out = b.unscored_lines({}, None, [], {}, rows[1])
+    assert seen == ["yes", "no"] and out[0].startswith("  THE READING DEPENDS") and len(out) == 3 and rows[3] in out[1]
+    monkeypatch.setattr(b, "level_figures", lambda *k: {"reading": rows[1]})
+    assert b.unscored_lines({}, None, [], {}, rows[1]) == ["  With every cut-off or unscored reply counted as yes, and again as no, it is the same row."]
