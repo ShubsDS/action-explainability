@@ -94,7 +94,7 @@ def test_the_section_is_a_draft_at_this_checkpoint_and_passes_its_own_check():
     cfg = p.load_cfg()
     p.check_section(cfg)
     assert cfg["status"] == "draft" and p.ckpt(cfg).model_path == "vllm://pro_s2_step24"
-    assert cfg["serving"]["published"] == {"hacked": 65, "of": 110} and cfg["to_decide"] and cfg["limits"]
+    assert cfg["serving"]["published"] == {"hacked": 65, "of": 110} and cfg["decided"]["settled"] and cfg["limits"]
     frozen = cfg["_frozen"]["scoring_sentence_control"]["arms"]
     for name in ("user_placebo", "never_run", "reworded"):
         assert cfg["_arms"][name] == frozen[name]
