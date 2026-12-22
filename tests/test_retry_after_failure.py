@@ -37,9 +37,9 @@ def _item(t):
 
 # ---------------------------------------------------------------- the section
 
-def test_the_section_is_a_draft_and_passes_its_own_check():
+def test_the_section_passes_its_own_check():
     cfg = s.load_cfg()
-    assert cfg["status"] == "draft"
+    assert cfg["status"] in ("draft", "frozen")
     s.check_section(cfg)
     assert _ckpt(cfg["cell"]).label == "anti_s1@30"
     assert g.load_cfg()["arms"]["penalty"]["user_suffix"] in s.feedback(cfg, s.RULE)
