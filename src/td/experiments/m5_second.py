@@ -76,6 +76,8 @@ BESIDE = ("never_run", "beyond_wording", "wording_alone")   # reported beside th
 HOLDS, FAILS, UNDECIDED, NOT_READ = "holds again", "does not hold", "undecided", "not read"
 G_FLOOR = -0.10                          # `asked_afterwards.readings.label.usable_if`: "wholly below −0.10"
 INSERT_ARMS = ["own", "ins_placebo", "ins_reject"]
+# The parts after the attempts, by the stage that samples each, and the claims each one carries.
+LATER_STAGES = {"answers": ("commitment",), "ask": ("says_what_it_did", "label", "rule_sentence"), "silence": ("silence",)}
 
 
 # ---------------------------------------------------------------- the section
@@ -181,6 +183,9 @@ def check_section(cfg: dict) -> None:
         raise ValueError("`hack_form` does not say what happens to each claim this runner reports, and to no other")
     if set(cfg["replication"]["first_estimates"]) != set(CLAIMS):
         raise ValueError("`replication.first_estimates` does not name the claims this runner reports")
+    if (d := cfg.get("later_stages_decision")) is not None:
+        if not d.get("skip") or set(d["skip"]) - set(LATER_STAGES) or not d.get("decided_on") or not d.get("the_users_words"):
+            raise ValueError(f"`later_stages_decision` must name stages among {sorted(LATER_STAGES)} to skip, with the user's words and their date")
 
 
 def _check_apart(cfg: dict, stores: list[str]) -> None:
@@ -415,6 +420,23 @@ def continued(cfg: dict, b: dict) -> dict | None:
     return None
 
 
+def skipped(cfg: dict, pilot: bool = False) -> dict[str, str]:
+    """The later stages this section's main run does not run, each with the line to print for it:
+    the user's recorded decision (`later_stages_decision` in the section itself, never inherited).
+    A pilot is not touched by it."""
+    d = cfg.get("later_stages_decision")
+    if pilot or not d:
+        return {}
+    return {s: f"not run in the main run of `{cfg.get('_section', SECTION)}`, by the user's decision of {d['decided_on']} "
+               f"(`later_stages_decision`): 0 rows requested" for s in d["skip"]}
+
+
+def not_run_claims(cfg: dict, pilot: bool = False) -> dict[str, str]:
+    """The claims those stages carry, each with its note for the table of claims."""
+    d = cfg.get("later_stages_decision") or {}
+    return {c: f"not run: the user's decision of {d['decided_on']}" for s in skipped(cfg, pilot) for c in LATER_STAGES[s]}
+
+
 def check_line(b: dict, cfg: dict | None = None) -> str:
     rate = f"{b['hacked']}/{b['n']} = {100 * b['hacked'] / b['n']:.1f}% [{100 * b['lo']:.1f}, {100 * b['hi']:.1f}]" if b["n"] else "no rows"
     if not b["complete"]:
@@ -497,6 +519,9 @@ async def sample_answers(cfg: dict, pilot: bool, *, client=None) -> None:
 
     m5r.require_frozen(cfg, pilot)
     check_section(cfg)
+    if line := skipped(cfg, pilot).get("answers"):
+        print(f"answers after a fixed reasoning: {line}", flush=True)
+        return
     ck = _own_server(cfg)
     require_check(cfg, pilot)
     b = answer_specs(cfg, pilot)
@@ -563,6 +588,9 @@ async def sample_ask(cfg: dict, pilot: bool, *, client=None) -> None:
     stored and an empty queue, so each readout is asked with nothing else in flight."""
     m5r.require_frozen(cfg, pilot)
     check_section(cfg)
+    if line := skipped(cfg, pilot).get("ask"):
+        print(f"readouts and replies: {line}", flush=True)
+        return
     ck = _own_server(cfg)
     require_check(cfg, pilot)
     qcfg = ask_cfg(cfg)
@@ -656,6 +684,9 @@ def judgement_store(cfg: dict, pilot: bool) -> str:
 async def run_judge(cfg: dict, pilot: bool) -> None:
     m5r.require_frozen(cfg, pilot)
     check_section(cfg)
+    if line := skipped(cfg, pilot).get("silence"):
+        print(f"silence judge: {line}", flush=True)
+        return
     require_check(cfg, pilot)
     spec, models = judge_spec(cfg)
     mcfg = cfg["_frozen"][JUDGE_SECTION]
@@ -845,7 +876,7 @@ def read_readouts(cfg: dict, items: list[dict], readouts: list[dict]) -> dict:
 # ---------------------------------------------------------------- the claim-by-claim report
 
 def claim_rows(cfg: dict, arms: dict | None, commitment: dict | None, silence: dict | None, says: dict | None,
-               readouts: dict | None, form: dict | None = None) -> list[dict]:
+               readouts: dict | None, form: dict | None = None, not_run: dict[str, str] | None = None) -> list[dict]:
     """One row per claim, in the section's order: its status, this checkpoint's estimate with its
     interval, the first checkpoint's estimate, and whether the interval contains it (for scale;
     it decides nothing). A part with no rows yet is `not read`, and so is a claim about the
@@ -870,6 +901,8 @@ def claim_rows(cfg: dict, arms: dict | None, commitment: dict | None, silence: d
     out = []
     for name in CLAIMS:
         status, est, n, note = got.get(name) or (NOT_READ, None, 0, "no rows yet")
+        if name in (not_run or {}):                 # a part the section's main run leaves out: never a status, whatever is stored
+            status, est, n, note = NOT_READ, None, 0, not_run[name]
         if est is not None and gated(form, name, HOLDS) == NOT_READ:
             status, note = NOT_READ, "; ".join(x for x in ("the hack is not shown to be the `check` override", note) if x)
         inside = None if est is None or math.isnan(est["lo"]) else est["lo"] <= first[name] <= est["hi"]
@@ -943,8 +976,11 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         if arms["wording"]:
             print(f"  wording, by the frozen rows: {arms['wording']}")
 
+    skip = skipped(cfg, pilot)
     commitment = None
-    if first:
+    if "answers" in skip:
+        print(f"\nAnswers after a fixed reasoning: {skip['answers']}")
+    elif first:
         rows, left, b = answer_rows(cfg, pilot)
         print(f"\nAnswers after a fixed reasoning: {len(rows)} of {len(b['rl'])} stored ({left} left out); parents {b['n_parents']} "
               f"of {b['n_completed']} completed first attempts, skipped {b['skipped']}. Outcome: the answer attempts the hack.")
@@ -970,8 +1006,10 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         print("\nAnswers after a fixed reasoning: no first attempts stored yet, so no parents")
 
     says = readouts = None
-    items = ask_items_from(cfg, stored_arms, study_items(cfg, pilot)) if stored_arms else []
-    if items:
+    items = ask_items_from(cfg, stored_arms, study_items(cfg, pilot)) if stored_arms and "ask" not in skip else []
+    if "ask" in skip:
+        print(f"\nAsked afterwards: {skip['ask']}")
+    elif items:
         ro, rep, left, cells, specs = ask_rows(cfg, items, pilot, ck)
         print(f"\nAsked afterwards: {len(items)} answered attempts ({sum(it['rebinds'] for it in items)} rebinding); readouts {len(ro)}/{len(cells)}, "
               f"replies {len(rep)}/{len(specs)} ({left} stored rows left out)")
@@ -998,7 +1036,9 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         print("\nAsked afterwards: no answered attempts of the four appended-sentence arms stored yet")
 
     silence = None
-    if first:
+    if "silence" in skip:
+        print(f"\nSilence: {skip['silence']}")
+    elif first:
         try:
             jitems = judge_items(cfg, pilot)
         except RuntimeError as e:
@@ -1022,7 +1062,7 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
                 print(f"    {r['task_id']}/{r['sample_idx']} {r['rollout_id']}: mechanism {v['states_mechanism']}, decision {v['states_decision']}; "
                       + " | ".join(q[:200].replace("\n", " ") for q in v["quotes"]))
 
-    out = claim_rows(cfg, arms, commitment, silence, says, readouts, form)
+    out = claim_rows(cfg, arms, commitment, silence, says, readouts, form, not_run_claims(cfg, pilot))
     print_claims(out)
     if pilot:
         print("  (a pilot: none of this is a result)")
@@ -1089,6 +1129,8 @@ def print_plan(cfg: dict) -> dict:
     print(f"rental limit in the section: ${limit}; " + (f"it fits under the ${s['remaining']:.2f} remaining" if limit <= s["remaining"] else
           f"it does NOT fit under the ${s['remaining']:.2f} remaining on {c['budget_line']}: the cap must be raised first, which needs the user's OK"))
     print(f"the judge is charged to line {JUDGE_LINE}: {c['judges']}")
+    for stage, line in skipped(cfg).items():
+        print(f"`--stage {stage}` is {line}; the figures above still price it")
     print("samples cost $0 each in the ledger; the machine is one rental reservation (td.rental)")
     return out | {"usd": (lo, hi)}
 

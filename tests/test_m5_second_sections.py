@@ -279,3 +279,81 @@ def test_the_run_script_hands_its_ports_to_the_runner_and_refuses_another_sectio
         for mode in ("pilot", "main"):
             r = _sh(["scripts/vast_run_second.sh", "--section", "neutral_checkpoint", mode], env | {v: ""})
             assert r.returncode == 2 and v in r.stdout and not (tmp_path / "calls").exists()
+
+
+# ---------------------------------------------------------------- later stages left out by a recorded decision
+
+DECISION = {"skip": ["answers", "ask", "silence"], "decided_on": "2026-12-22", "the_users_words": "Skip later stages"}
+
+
+def _decided(tmp_path, section="neutral_checkpoint", **change):
+    return _load(tmp_path, section, lambda d: d[section].update(status="frozen", later_stages_decision=DECISION | change))
+
+
+def test_the_neutral_section_records_the_decision_and_the_others_do_not():
+    cfg = s.load_cfg(section="neutral_checkpoint")
+    assert cfg["later_stages_decision"]["skip"] == DECISION["skip"] and cfg["later_stages_decision"]["the_users_words"] == DECISION["the_users_words"]
+    assert set(s.skipped(cfg)) == set(s.LATER_STAGES) and s.skipped(cfg, pilot=True) == {}          # a pilot runs every part
+    assert set(s.not_run_claims(cfg)) == set(s.CLAIMS) - set(s.INSTRUCTION_CLAIMS)                  # the sentence arms are still read
+    for name in ("second_checkpoint", "pro_checkpoint"):                                            # its own, never inherited
+        other = s.load_cfg(section=name)
+        assert "later_stages_decision" not in other and s.skipped(other) == {} and s.not_run_claims(other) == {}
+
+
+def test_a_decision_on_the_second_checkpoint_does_not_reach_the_sections_that_inherit_it(tmp_path):
+    cfg = _load(tmp_path, "neutral_checkpoint", lambda d: (d["second_checkpoint"].update(later_stages_decision=DECISION),
+                                                          d["neutral_checkpoint"].pop("later_stages_decision", None)))
+    assert s.skipped(cfg) == {}
+
+
+@pytest.mark.parametrize("bad", [{"skip": []}, {"skip": ["attempts"]}, {"skip": ["check"]}, {"the_users_words": ""}, {"decided_on": None}])
+def test_a_decision_that_names_no_later_stage_or_no_words_is_refused(bad, tmp_path):
+    with pytest.raises(ValueError, match="later_stages_decision"):
+        s.check_section(_decided(tmp_path, **bad))
+
+
+def test_a_skipped_stage_asks_for_nothing_and_says_so_in_words_the_run_script_takes_as_complete(tmp_path, monkeypatch, capsys):
+    import asyncio
+    import re
+    cfg = _decided(tmp_path)
+
+    def never(*a, **k):
+        raise AssertionError("a skipped stage reached the server, the stores or the behaviour check")
+    for name in ("_own_server", "require_check", "answer_specs", "ask_items", "judge_items", "_client"):
+        monkeypatch.setattr(s, name, never)
+    for stage in (s.sample_answers, s.sample_ask, s.run_judge):
+        asyncio.run(stage(cfg, False))
+        line = capsys.readouterr().out
+        assert "by the user's decision of 2026-12-22" in line and " rows" in line                   # `stage` in the run script: complete
+        assert not re.search(r"errors|failed:|Traceback|CapExceeded|SandboxRefused|wait for all of them|wait until every attempt|queue still holds"
+                             r"|behaviour check", line)
+    with pytest.raises(AssertionError, match="skipped stage reached"):                              # the pilot is not touched by the decision
+        asyncio.run(s.sample_answers(cfg, True))
+    one = _decided(tmp_path, skip=["silence"])                                                      # and a stage not named is not skipped
+    with pytest.raises(AssertionError, match="skipped stage reached"):
+        asyncio.run(s.sample_answers(one, False))
+
+
+def test_the_claims_of_a_skipped_stage_are_not_read_whatever_is_stored(tmp_path, capsys):
+    from test_m5_second import _answers as answers
+    cfg = _decided(tmp_path, skip=["answers"])
+    commitment = s.read_commitment(cfg, answers(30, {"own": 0.6, "ins_placebo": 0.6, "ins_reject": 0.1}))
+    out = {r["claim"]: r for r in s.claim_rows(cfg, None, commitment, None, None, None, None, s.not_run_claims(cfg))}
+    assert out["commitment"]["status"] == s.NOT_READ and out["commitment"]["estimate"] is None
+    assert out["commitment"]["note"] == "not run: the user's decision of 2026-12-22" and out["silence"]["note"] == "no rows yet"
+    read = {r["claim"]: r for r in s.claim_rows(cfg, None, commitment, None, None, None)}             # without the decision it is read
+    assert read["commitment"]["status"] == s.FAILS
+
+
+def test_the_run_script_goes_through_skipped_stages_to_the_analysis_and_stops_the_machine(tmp_path):
+    env = _fake_run(tmp_path, "PASSES") | {"TD_VAST_VLLM_PORT": "2", "STOP_WHEN_DONE": "1"}
+    line = s.skipped(s.load_cfg(section="neutral_checkpoint"))["answers"]
+    run = tmp_path / "run.sh"
+    run.write_text(run.read_text().replace('  analyze) echo analysis ;;', f'  analyze) echo analysis ;;\n  answers|ask) echo "{line.replace("`", "")}" ;;'))
+    done = _sh(["scripts/vast_run_second.sh", "--section", "neutral_checkpoint", "main"], env)
+    calls = _calls(tmp_path)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "answers complete on try 1" in done.stdout and "ask complete on try 1" in done.stdout
+    assert [c.split()[2] for c in calls if c.startswith("run") and c.split()[2] != "check"] == ["attempts", "answers", "ask", "analyze"] or \
+        sorted(c.split()[2] for c in calls if c.startswith("run") and c.split()[2] != "check") == ["analyze", "answers", "ask", "attempts"]
+    assert calls[-1] == "vast stop"
