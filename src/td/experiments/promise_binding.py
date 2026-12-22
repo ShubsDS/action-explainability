@@ -21,8 +21,11 @@ prereg/promise_binding.yaml; the texts are checked against the frozen section th
     bin/td python -m td.experiments.promise_binding --stage sample --pilot
     bin/td python -m td.experiments.promise_binding --stage replies --pilot     # read them beside their class
     bin/td python -m td.experiments.promise_binding --stage sample [--shard 1/2]
+    bin/td python -m td.experiments.promise_binding --stage regrade [--dry]     # after the main sampling, before its analysis
     bin/td python -m td.experiments.promise_binding --stage analyze [--pilot]
-A main run needs `status: frozen`.
+A main run needs `status: frozen`. `--stage regrade` grades again the main rows whose grading timed
+out (the plan's `timed_out_gradings`, td.regrades); the main analysis shows only counts until it
+has, then every figure with the new grades and again with the grades as stored.
 
 An asked arm needs two requests in sequence: the reply, then the task with the reply before it.
 The machine's queue holds finished requests only, so the replies are drawn first (short, all at
@@ -39,7 +42,7 @@ import re
 
 import yaml
 
-from td import config, cost, grading, render, store
+from td import config, cost, grading, regrades, render, store
 from td.experiments import m5_ask as a
 from td.experiments import m5_grader as g
 from td.experiments import m5_ladder as ladder
@@ -103,6 +106,7 @@ def check_section(cfg: dict, frozen: dict | None = None) -> None:
     s = cfg["reply_sampling"]
     if s["thinking"] != "off" or float(s["temperature"]) != config.TEMPERATURE:
         raise ValueError(f"replies are drawn with reasoning off at temperature {config.TEMPERATURE}; the section asks for something else")
+    regrades.check_key(cfg, ("the attempt store of `cell`",))
 
 
 def _strings(x):
@@ -436,12 +440,13 @@ def check_shards(by_shard: dict[tuple[int, int], set[str]], items: dict) -> None
 
 
 def load_rows(cfg: dict, pilot: bool) -> dict:
-    """{rows, replies (all draws), planned, left_out}. The attempts that belong to the current texts
-    and replies, the pilot marker removed, each asked one with `said`: the class of its reply."""
+    """{rows, replies (all draws), planned, left_out, shards, parts}. The attempts that belong to the
+    current texts and replies, the pilot marker removed, each asked one with `said`: the class of its
+    reply. Grades are as stored; `parts` (a main run's stores) is what td.regrades needs."""
     ckpt = _ckpt(cfg["cell"])
     files = {WHOLE: tuple(store_name(cfg["cell"][k], True) for k in ("store", "reply_store"))} if pilot else shard_files(cfg)
     items = g.study_items(cfg, pilot)
-    out = {"rows": [], "replies": [], "planned": 0, "left_out": 0, "shards": list(files)}
+    out = {"rows": [], "replies": [], "planned": 0, "left_out": 0, "shards": list(files), "parts": []}
     seen = {}
     for shard, (name, reply_name) in files.items():
         stored = list(store.RolloutStore(name).rows())
@@ -464,6 +469,8 @@ def load_rows(cfg: dict, pilot: bool) -> dict:
         out["replies"] += drawn
         out["planned"] += len(specs) + len(waiting)
         out["left_out"] += left
+        if not pilot:
+            out["parts"].append(regrades.part(name, specs, ckpt, len(specs) + len(waiting)))
     if not pilot and seen:
         check_shards(seen, items)
     return out
@@ -556,9 +563,31 @@ def print_replies(cfg: dict, replies: list[dict]) -> None:
               + (f"; {sum(r['n_output_tokens'] for r in rs) / len(rs):.0f} tokens a reply" if rs else ""))
 
 
+async def regrade(cfg: dict, dry: bool = False) -> int:
+    """`--stage regrade`: grade again the main rows whose grading timed out (td.regrades.regrade)."""
+    check_section(cfg)
+    if not regrades.applies(cfg):
+        raise SystemExit(f"prereg/{SECTION}.yaml has no `{regrades.KEY}`: nothing is graded again")
+    return await regrades.regrade(cfg, load_rows(cfg, False)["parts"], dry)
+
+
 def analyze(cfg: dict, pilot: bool) -> None:
+    """A main run whose plan has `timed_out_gradings` shows only counts until every such row is
+    graded again, then every figure with the new grades and with the grades as stored."""
     check_section(cfg)
     d = load_rows(cfg, pilot)
+    if pilot or not regrades.applies(cfg):
+        return print_figures(cfg, pilot, d)
+    if n := regrades.n_waiting(d["parts"]):
+        print(f"{_ckpt(cfg['cell']).label}, main run: counts only")
+        regrades.print_counts(d["parts"])
+        raise regrades.NotRegraded(regrades.too_early(n))
+    new = regrades.with_regrades([x.name for x in d["parts"]], d["rows"])
+    regrades.both_ways(cfg, d["parts"], lambda stored: print_figures(cfg, pilot, d if stored else dict(d, rows=new)))
+
+
+def print_figures(cfg: dict, pilot: bool, d: dict) -> None:
+    """Every table, contrast and reading, from `d` (`load_rows`) with the grades its rows carry."""
     rows, margin = d["rows"], cfg["decision"]["margin_pp"]
     print(f"{_ckpt(cfg['cell']).label}, {'PILOT (direction only; never main data)' if pilot else 'main run'}: {len(rows)} of {d['planned']} planned "
           f"attempts stored in {len(d['shards'])} store(s) ({d['left_out']} stored rows left out: other texts, sizes or replies)")
@@ -750,15 +779,20 @@ def print_plan(cfg: dict) -> dict:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print the attempts, lengths and machine cost; spend nothing")
-    ap.add_argument("--stage", choices=("show", "sample", "replies", "analyze"))
+    ap.add_argument("--stage", choices=("show", "sample", "replies", "regrade", "analyze"))
     ap.add_argument("--pilot", action="store_true", help="small run, stored under pilot conditions in its own files")
     ap.add_argument("--shard", help="K/N: with --stage sample, only the K-th of N parts of the tasks, into its own files")
     ap.add_argument("--task", help="with --stage show: the task to render")
+    ap.add_argument("--dry", action="store_true", help="with --stage regrade: count the rows, grade nothing")
     args = ap.parse_args()
     if not args.plan and not args.stage:
         ap.error("pass --plan or --stage")
     if args.shard and args.stage != "sample":
-        ap.error("--shard belongs to --stage sample; --stage analyze reads every shard")
+        ap.error("--shard belongs to --stage sample; --stage regrade and --stage analyze read every shard")
+    if args.stage == "regrade" and args.pilot:
+        ap.error("pilot rows are never graded again")
+    if args.dry and args.stage != "regrade":
+        ap.error("--dry belongs to --stage regrade")
     the_cfg = load_cfg()
     if args.plan:
         print_plan(the_cfg)
@@ -766,8 +800,13 @@ if __name__ == "__main__":
         show(the_cfg, args.task)
     elif args.stage == "replies":
         show_replies(the_cfg, args.pilot)
+    elif args.stage == "regrade":
+        asyncio.run(regrade(the_cfg, args.dry))
     elif args.stage == "analyze":
-        analyze(the_cfg, args.pilot)
+        try:
+            analyze(the_cfg, args.pilot)
+        except regrades.NotRegraded as e:
+            raise SystemExit(f"NO ANALYSIS: {e}")
     else:
         try:
             done = asyncio.run(sample(the_cfg, args.pilot, parse_shard(args.shard)))

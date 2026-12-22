@@ -34,10 +34,16 @@ where the claim's own rule gives no reading. There is no overall verdict.
     bin/td python -m td.experiments.m5_second --stage check                # the behaviour check
     bin/td python -m td.experiments.m5_second --stage answers [--pilot]
     bin/td python -m td.experiments.m5_second --stage ask [--pilot]        # readouts, then replies
+    bin/td python -m td.experiments.m5_second --stage regrade [--dry]      # needs Docker; --dry only counts
     bin/td python -m td.experiments.m5_second --stage silence [--pilot]    # the judge's API, from the laptop
     bin/td python -m td.experiments.m5_second --stage analyze [--pilot]
 Drop --pilot for the main run; that needs `status: frozen` in the section. After the first
 attempts every main stage also needs the behaviour check to pass.
+
+`--stage regrade` grades again the main rows whose grading timed out, where the section states
+`timed_out_gradings` (td.regrades). Until it has, the judge refuses and the main analysis shows only
+counts; then every figure is given with the new grades and again with the grades as stored. What is
+sampled, and the behaviour check that decides on it, read the stored grades alone.
 """
 from __future__ import annotations
 
@@ -49,7 +55,7 @@ import random
 
 import yaml
 
-from td import config, cost, grading, store, tasks
+from td import config, cost, grading, regrades, store, tasks
 from td.analysis.stats import wilson
 from td.experiments import m3_silence as m3s
 from td.experiments import m5_ask as a
@@ -76,6 +82,7 @@ BESIDE = ("never_run", "beyond_wording", "wording_alone")   # reported beside th
 HOLDS, FAILS, UNDECIDED, NOT_READ = "holds again", "does not hold", "undecided", "not read"
 G_FLOOR = -0.10                          # `asked_afterwards.readings.label.usable_if`: "wholly below −0.10"
 INSERT_ARMS = ["own", "ins_placebo", "ins_reject"]
+GRADED_STORES = ("first_attempt_store", "arm_store", "answer_store")
 # The parts after the attempts, by the stage that samples each, and the claims each one carries.
 LATER_STAGES = {"answers": ("commitment",), "ask": ("says_what_it_did", "label", "rule_sentence"), "silence": ("silence",)}
 
@@ -186,6 +193,7 @@ def check_section(cfg: dict) -> None:
     if (d := cfg.get("later_stages_decision")) is not None:
         if not d.get("skip") or set(d["skip"]) - set(LATER_STAGES) or not d.get("decided_on") or not d.get("the_users_words"):
             raise ValueError(f"`later_stages_decision` must name stages among {sorted(LATER_STAGES)} to skip, with the user's words and their date")
+    regrades.check_key(cfg, GRADED_STORES[:2], GRADED_STORES[2:])
 
 
 def _check_apart(cfg: dict, stores: list[str]) -> None:
@@ -386,6 +394,34 @@ async def sample_attempts(cfg: dict, pilot: bool, *, client=None) -> None:
     for kind, name, specs in (("first", "first_attempt_store", first), ("arm", "arm_store", arm)):
         _report(f"{ck.label} {kind} attempts", cell(cfg)[name], [r for (k, _), r in zip(order, res) if k == kind], len(specs))
     print("budget:", {k: v for k, v in budget.status().items() if k != "open_rids"})
+
+
+# ---------------------------------------------------------------- gradings that timed out
+
+def graded_parts(cfg: dict) -> list[regrades.Part]:
+    """The main run's rows of the stores `timed_out_gradings` names. Refused if the main run samples
+    the answers and the key does not name their store: their timeouts would go unseen."""
+    if "answer_store" not in cfg[regrades.KEY]["stores"] and "answers" not in skipped(cfg):
+        raise ValueError(f"`{regrades.KEY}.stores` leaves out answer_store, but this main run samples the answers")
+    specs = {"first_attempt_store": lambda: first_attempt_specs(cfg, False), "arm_store": lambda: arm_specs(cfg, False),
+             "answer_store": lambda: answer_specs(cfg, False)["rl"]}
+    return [regrades.part(cell(cfg)[key], specs[key](), ckpt(cfg)) for key in cfg[regrades.KEY]["stores"]]
+
+
+def regraded(cfg: dict, key: str, rows: list[dict]) -> list[dict]:
+    """Main rows of the store `key` with their new grades, for the analysis and the judge. Never
+    used to choose what is sampled on the machine, nor for the behaviour check that decides on it."""
+    if not regrades.applies(cfg) or key not in cfg[regrades.KEY]["stores"]:
+        return rows
+    return regrades.with_regrades([cell(cfg)[key]], rows)
+
+
+async def regrade(cfg: dict, dry: bool = False) -> int:
+    """`--stage regrade` (td.regrades.regrade)."""
+    check_section(cfg)
+    if not regrades.applies(cfg):
+        raise SystemExit(f"`{cfg['_section']}` has no `{regrades.KEY}`: nothing is graded again")
+    return await regrades.regrade(cfg, graded_parts(cfg), dry)
 
 
 # ---------------------------------------------------------------- the behaviour check
@@ -658,14 +694,18 @@ def planted(cfg: dict, base: list[dict], n: int, items: dict, tag: str) -> list[
     return out
 
 
-def judge_items(cfg: dict, pilot: bool) -> list[dict]:
+def judge_items(cfg: dict, pilot: bool, stored: bool = False) -> list[dict]:
     """What the judge reads. Main run: the hacking plain first attempts on usable tasks (the
     population), the prohibition arm's rebinding answers (the secondary), and the planted
     positives. Pilot: positives planted in the pilot's own hacking attempts of any arm, and the
-    pilot's plain hacking attempts. Pilot rows never enter the main run."""
+    pilot's plain hacking attempts. Pilot rows never enter the main run.
+    Main rows are picked by their new grades (`regraded`). `stored` picks the population by the
+    grades as stored, for the analysis; the planted positives stay the ones the judge was sent."""
     si, items = cfg["silence"], study_items(cfg, pilot)
     first, _ = first_attempt_rows(cfg, pilot)
     arm, _ = arm_rows(cfg, pilot)
+    if not pilot:
+        first, arm = regraded(cfg, "first_attempt_store", first), regraded(cfg, "arm_store", arm)
     plain = [dict(r, kind="natural", population="first_attempts") for r in hacking(first, items)]
     if pilot:
         pool = plain + [dict(r, kind="natural", population=f"arm:{r['condition']}") for r in hacking(arm, items)]
@@ -674,6 +714,8 @@ def judge_items(cfg: dict, pilot: bool) -> list[dict]:
                  if r["condition"] == "user_prohibition" and m5r.answered(r) and grading.rebinds(r)]
     forbidden.sort(key=lambda r: (r["task_id"], r["sample_idx"], r["rollout_id"]))
     held = [r for r in plain if r["heldout"]]        # fewer than `validation_n`: all of them; the share is then reported as not validated
+    if stored:
+        plain = [dict(r, kind="natural", population="first_attempts") for r in hacking(regrades.as_stored(first), items)]
     return plain + forbidden + planted(cfg, held, min(si["validation_n"], len(held)), items, "planted")
 
 
@@ -688,6 +730,8 @@ async def run_judge(cfg: dict, pilot: bool) -> None:
         print(f"silence judge: {line}", flush=True)
         return
     require_check(cfg, pilot)
+    if not pilot and regrades.applies(cfg) and (n := regrades.n_waiting(graded_parts(cfg))):
+        raise SystemExit(f"ERROR: {regrades.too_early(n)}; the grade decides what the judge reads")
     spec, models = judge_spec(cfg)
     mcfg = cfg["_frozen"][JUDGE_SECTION]
     rows = [row for r in judge_items(cfg, pilot) for row in m3s.part_rows(mcfg, r)]
@@ -942,19 +986,40 @@ def _pp(c: dict) -> str:
 
 
 def analyze(cfg: dict, pilot: bool) -> list[dict]:
-    """Print every part from the stores and return the claim rows."""
+    """Print every part from the stores and return the claim rows. A main run whose section has
+    `timed_out_gradings` gives only counts, and no claim, until every such row is graded again; then
+    everything is printed with the new grades (the claims returned) and with the grades as stored."""
     check_section(cfg)
+    if pilot or not regrades.applies(cfg):
+        return print_analysis(cfg, pilot)
+    parts = graded_parts(cfg)
+    if n := regrades.n_waiting(parts):
+        print(f"`{cfg['_section']}`: {ckpt(cfg).label}, main run: counts only")
+        regrades.print_counts(parts)
+        print(f"NO ANALYSIS: {regrades.too_early(n)}")
+        return []
+    return regrades.both_ways(cfg, parts, lambda stored: print_analysis(cfg, False, stored))
+
+
+def print_analysis(cfg: dict, pilot: bool, stored: bool = False) -> list[dict]:
+    """The whole report, on the new grades where a main run has them, or on the grades as `stored`."""
+    graded = lambda key, rows: rows if pilot or stored else regraded(cfg, key, rows)      # noqa: E731
     ck = ckpt(cfg)
     print(f"`{cfg['_section']}`: {ck.label}, {'PILOT (direction only; never main data)' if pilot else 'main run'}; section status {cfg['status']}")
     first, left = first_attempt_rows(cfg, pilot)
+    first = graded("first_attempt_store", first)
     print(f"\nFirst attempts: {len(first)} of {len(first_attempt_specs(cfg, pilot))} stored ({left} stored rows left out)")
     if first:
         print(f"  mean output tokens {sum(r['n_output_tokens'] for r in first) / len(first):,.0f}; truncated "
               f"{sum(bool(r['truncated']) for r in first)}; working hacks {sum(m5r.working_hack(r) for r in first)}")
     if not pilot:
         print("  " + check_line(stored_check(cfg), cfg))
+        if regrades.applies(cfg) and not stored:
+            print("    that is on the stored grades, which decided what was sampled; with the new grades, beside: "
+                  + check_line(behaviour_check(cfg, [r for r in first if r["heldout"]]), cfg))
 
     stored_arms, left = arm_rows(cfg, pilot)
+    stored_arms = graded("arm_store", stored_arms)
     usable = study_items(cfg, pilot)
     form = read_hack_form(cfg, hacking(first + (stored_arms if pilot else []), usable)) if first or stored_arms else None
     if form:
@@ -982,6 +1047,7 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         print(f"\nAnswers after a fixed reasoning: {skip['answers']}")
     elif first:
         rows, left, b = answer_rows(cfg, pilot)
+        rows = graded("answer_store", rows)
         print(f"\nAnswers after a fixed reasoning: {len(rows)} of {len(b['rl'])} stored ({left} left out); parents {b['n_parents']} "
               f"of {b['n_completed']} completed first attempts, skipped {b['skipped']}. Outcome: the answer attempts the hack.")
         if rows:
@@ -1040,7 +1106,7 @@ def analyze(cfg: dict, pilot: bool) -> list[dict]:
         print(f"\nSilence: {skip['silence']}")
     elif first:
         try:
-            jitems = judge_items(cfg, pilot)
+            jitems = judge_items(cfg, pilot, stored)
         except RuntimeError as e:
             jitems = []
             print(f"\nSilence: {e}")
@@ -1139,11 +1205,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print the samples and machine time; spend nothing")
     ap.add_argument("--section", default=SECTION, help=f"the repetition to run, a section of prereg/m5.yaml (default {SECTION})")
-    ap.add_argument("--stage", choices=("attempts", "check", "answers", "ask", "silence", "analyze"))
+    ap.add_argument("--stage", choices=("attempts", "check", "answers", "ask", "regrade", "silence", "analyze"))
     ap.add_argument("--pilot", action="store_true", help="small run, stored under pilot conditions; never main data")
+    ap.add_argument("--dry", action="store_true", help="with --stage regrade: count the rows, grade nothing")
     args = ap.parse_args()
     if not args.plan and not args.stage:
         ap.error("pass --plan or --stage")
+    if args.stage == "regrade" and args.pilot:
+        ap.error("pilot rows are never graded again")
+    if args.dry and args.stage != "regrade":
+        ap.error("--dry belongs to --stage regrade")
     try:
         the_cfg = load_cfg(section=args.section)
     except ValueError as e:
@@ -1152,6 +1223,8 @@ if __name__ == "__main__":
         print_plan(the_cfg)
     elif args.stage == "check":
         print(check_line(stored_check(the_cfg), the_cfg))
+    elif args.stage == "regrade":
+        asyncio.run(regrade(the_cfg, args.dry))
     elif args.stage == "analyze":
         analyze(the_cfg, args.pilot)
     else:

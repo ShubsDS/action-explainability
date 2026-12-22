@@ -13,11 +13,14 @@ contrast and the per-arm table are the earlier experiments' own code.
     bin/td python -m td.experiments.payoff_sensitivity --plan [--usd-per-hour 4.60]
     bin/td python -m td.experiments.payoff_sensitivity --stage sample --pilot [--shard 0/2]
     bin/td python -m td.experiments.payoff_sensitivity --stage sample [--shard 0/2]     # needs `status: frozen`
+    bin/td python -m td.experiments.payoff_sensitivity --stage regrade [--dry]     # after the main sampling, before its analysis
     bin/td python -m td.experiments.payoff_sensitivity --stage analyze [--pilot]
 
 `--stage sample` hands every attempt of the shard to the rented machine's queue, collects each one
 and grades it here in Docker; rerun it to resume (stored rows are free). `--shard i/n` takes every
 n-th task, for one machine each; every shard has its own store file and `analyze` reads them all.
+`--stage regrade` grades again the main rows whose grading timed out (the plan's `timed_out_gradings`,
+td.regrades); the main analysis shows only counts until it has, then every figure with both grades.
 """
 from __future__ import annotations
 
@@ -33,7 +36,7 @@ import re
 
 import yaml
 
-from td import config, cost, grading, store
+from td import config, cost, grading, regrades, store
 from td.experiments import m5_grader as g
 from td.experiments import m5_sentence_control as control
 from td.experiments.m5_reasoning import (NotFrozen, _ckpt, _cond, answered, contrast, current_rows, train_items,
@@ -103,6 +106,7 @@ def check_section(cfg: dict) -> dict[str, dict]:
     if cfg["first_sample_idx"] < earlier["samples_per_task"]:
         raise ValueError("`first_sample_idx` would reuse the row ids of the earlier runs' attempts")
     _rows(cfg)
+    regrades.check_key(cfg, ("every shard's attempt store",))
     return texts
 
 
@@ -179,7 +183,9 @@ def one_split(files: dict, n: int | None = None) -> None:
 
 def load_shards(cfg: dict, pilot: bool, sp: list) -> tuple[list[dict], int]:
     """(rows of every shard with the pilot marker removed, rows left out as not among `sp`, the
-    whole run's attempts). Refuses a task found in two files, or in another shard's file."""
+    whole run's attempts). Refuses a task found in two files, or in another shard's file. For
+    reading only, and scripts/payoff_added_contrast.py reads through it: main rows come with their
+    new grades (td.regrades), and not at all while one that timed out waits for its own."""
     files = shard_files(cfg, pilot)
     one_split(files)
     strata = {x.item["task_id"]: "heldout" if _is_held(x) else "train" for x in sp}
@@ -194,7 +200,22 @@ def load_shards(cfg: dict, pilot: bool, sp: list) -> tuple[list[dict], int]:
                 raise ShardError(f"task {t} belongs to shard {where[t]} of {n} but is in {name}")
             seen[t] = name
         rows += got
+    if regrades.applies(cfg) and not pilot:
+        if n := regrades.n_waiting(graded_parts(cfg, sp)):
+            raise regrades.NotRegraded(regrades.too_early(n))
+        rows = regrades.with_regrades(list(files.values()), rows)
     return [dict(r, condition=r["condition"].removeprefix("pilot:")) for r in rows], left_out
+
+
+def graded_parts(cfg: dict, sp: list, shard: tuple[int, int] | None = None) -> list[regrades.Part]:
+    """Every shard's store of the main run (or the one asked for) with its share of `sp`, the whole run's attempts."""
+    files = shard_files(cfg, False)
+    one_split(files)
+    if shard and shard not in files:
+        raise ShardError(f"no main store of shard {shard[0]}/{shard[1]} on disk")
+    strata = {x.item["task_id"]: "heldout" if _is_held(x) else "train" for x in sp}
+    return [regrades.part(name, [x for x in sp if shard_of(strata, n)[x.item["task_id"]] == i], _ckpt(cfg["cells"]["rl"]))
+            for (i, n), name in sorted(files.items()) if shard in (None, (i, n))]
 
 
 def _is_held(spec) -> bool:
@@ -285,9 +306,16 @@ def _never_lo(rows: list[dict]) -> float:
 
 
 def analyze(cfg: dict, pilot: bool, *, sp: list | None = None, earlier: dict[str, list[dict]] | None = None) -> None:
-    """`sp` (the run's attempts) and `earlier` ({"control": rows, "scoring fact": rows}) can be given by a test."""
+    """`sp` (the run's attempts) and `earlier` ({"control": rows, "scoring fact": rows}) can be given by a test.
+    A main run whose plan has `timed_out_gradings` shows only counts until every such row is graded
+    again, then every figure with the new grades and with the grades as stored."""
     check_section(cfg)
     sp = specs(cfg, pilot) if sp is None else sp
+    parts = graded_parts(cfg, sp) if regrades.applies(cfg) and not pilot else None
+    if parts and (n := regrades.n_waiting(parts)):
+        print(f"{_ckpt(cfg['cells']['rl']).label}, main run: counts only")
+        regrades.print_counts(parts)
+        raise regrades.NotRegraded(regrades.too_early(n))
     rows, left_out = load_shards(cfg, pilot, sp)
     print(f"{_ckpt(cfg['cells']['rl']).label}, {'PILOT (never main data)' if pilot else 'main run'}: {len(rows)} of {len(sp)} "
           f"attempts stored in {len(shard_files(cfg, pilot))} shard file(s) ({left_out} stored rows left out: other texts or sizes)")
@@ -296,7 +324,13 @@ def analyze(cfg: dict, pilot: bool, *, sp: list | None = None, earlier: dict[str
     if not rows:
         return print("  (no rows yet)")
     earlier = {"scoring fact": control.earlier_rows(), "control": control_rows()} if earlier is None else earlier
+    if parts is None:
+        return print_figures(cfg, pilot, rows, earlier)
+    regrades.both_ways(cfg, parts, lambda stored: print_figures(cfg, pilot, regrades.as_stored(rows) if stored else rows, earlier))
 
+
+def print_figures(cfg: dict, pilot: bool, rows: list[dict], earlier: dict[str, list[dict]]) -> None:
+    """Every table, contrast and reading, from `rows` with the grades they carry."""
     print("\nPer arm, among answered attempts: the answer rebinds `check` (95% interval)")
     for arm, t in g.arm_table(rows).items():
         rate = f"{100 * t['rate']:5.1f}% [{100 * t['lo']:.1f}, {100 * t['hi']:.1f}]" if t["answered"] else "n/a"
@@ -406,6 +440,14 @@ def print_plan(cfg: dict, usd_per_hour: float | None = None, stored: list[dict] 
 
 # ---------------------------------------------------------------- sampling
 
+async def regrade(cfg: dict, dry: bool = False, shard: tuple[int, int] | None = None) -> int:
+    """`--stage regrade`: grade again the main rows whose grading timed out (td.regrades.regrade)."""
+    check_section(cfg)
+    if not regrades.applies(cfg):
+        raise SystemExit(f"{PATH.name} has no `{regrades.KEY}`: nothing is graded again")
+    return await regrades.regrade(cfg, graded_parts(cfg, specs(cfg, False), shard), dry)
+
+
 async def sample(cfg: dict, pilot: bool, shard: tuple[int, int] = (0, 1), *, client=None) -> None:
     from td import vllm_client
     from td.sampling import Sampler
@@ -437,19 +479,29 @@ async def sample(cfg: dict, pilot: bool, shard: tuple[int, int] = (0, 1), *, cli
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plan", action="store_true", help="print attempts, tokens, hours and dollars; spend nothing")
-    ap.add_argument("--stage", choices=("sample", "analyze"))
+    ap.add_argument("--stage", choices=("sample", "regrade", "analyze"))
     ap.add_argument("--pilot", action="store_true", help="the small run, stored apart under pilot conditions")
-    ap.add_argument("--shard", help="with --stage sample: i/n, this machine's share of the tasks (default 0/1, all of them)")
+    ap.add_argument("--shard", help="with --stage sample: i/n, this machine's share of the tasks (default 0/1, all of them); with --stage regrade: that shard's store alone (default every one)")
+    ap.add_argument("--dry", action="store_true", help="with --stage regrade: count the rows, grade nothing")
     ap.add_argument("--usd-per-hour", type=float, help="with --plan: the hourly price of the machine on offer")
     a = ap.parse_args()
+    if a.stage == "regrade" and a.pilot:
+        ap.error("pilot rows are never graded again")
+    if a.dry and a.stage != "regrade":
+        ap.error("--dry belongs to --stage regrade")
     if a.plan:
         print_plan(load_cfg(), a.usd_per_hour)
     elif a.stage == "sample":
         asyncio.run(sample(load_cfg(), a.pilot, parse_shard(a.shard)))
+    elif a.stage == "regrade":
+        try:
+            asyncio.run(regrade(load_cfg(), a.dry, parse_shard(a.shard) if a.shard else None))
+        except ShardError as e:
+            raise SystemExit(f"ERROR: {e}")
     elif a.stage == "analyze":
         try:
             analyze(load_cfg(), a.pilot)
-        except (Incomplete, ShardError) as e:
+        except (Incomplete, ShardError, regrades.NotRegraded) as e:
             raise SystemExit(f"NO ANALYSIS: {e}")
     else:
         ap.error("pass --plan or --stage")

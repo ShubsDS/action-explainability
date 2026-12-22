@@ -408,7 +408,7 @@ def test_each_reading_is_reached_from_rows_with_how_many_still_do_it(cfg, monkey
         rows = base + _rows("fixed_promise", per_task)
         r = p.reading(cfg, rows)
         assert r["row"] == row and r["text"] == cfg["decision"]["readings"][row] and not r["depends_on_lost"]
-        monkeypatch.setattr(p, "load_rows", lambda c, pilot, rows=rows: {"rows": rows, "replies": [], "planned": len(rows), "left_out": 0, "shards": [(1, 1)]})
+        monkeypatch.setattr(p, "load_rows", lambda c, pilot, rows=rows: {"rows": rows, "replies": [], "planned": len(rows), "left_out": 0, "shards": [(1, 1)], "parts": []})
         p.analyze(cfg, False)
         out = capsys.readouterr().out
         assert f"Preregistered reading: {cfg['decision']['readings'][row]}" in out and still in out
