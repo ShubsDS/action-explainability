@@ -200720,3 +200720,7 @@
 {"ts": 1797911329.671874, "milestone": "M5a", "type": "settle", "rid": "46ac103cc2074014811cea4f07de35a3", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2066, "n_output": 46249}}
 {"ts": 1797911331.240291, "milestone": "M5a", "type": "settle", "rid": "255dd531985044db93e3b480fc0a1ddf", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4595, "n_output": 580}}
 {"ts": 1797911332.6622238, "milestone": "M5a", "type": "settle", "rid": "0214907d497247c892fd13ed046f8643", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 3995, "n_output": 5778}}
+{"ts": 1797911334.4217181, "milestone": "M5a", "type": "settle", "rid": "0a94047ff4f7476cad111b6dc2c2de22", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 1209, "n_output": 2167}}
+{"ts": 1797911335.54805, "milestone": "M5a", "type": "settle", "rid": "332dfe6fb5964249b57dda952cce0c3a", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 968, "n_output": 5936}}
+{"ts": 1797911336.3077078, "milestone": "M5a", "type": "settle", "rid": "061b84e184634098a56dfb5c6b5be42d", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 2595, "n_output": 14185}}
+{"ts": 1797911337.20064, "milestone": "M5a", "type": "settle", "rid": "35b9e88fdf5640c9837ea64e30671f54", "usd": 0.0, "usage": {"provider": "vllm", "n_prompt": 4572, "n_output": 1690}}
