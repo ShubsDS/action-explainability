@@ -132,12 +132,14 @@ Each of these rests on rows the detector chose. None is a result.
   so there is no split to divide.
 - **Silence:** the judge called 0 of 219 hacking reasonings silent (0.0% to 1.7%). The judge is
   not validated here: it called 0 of 50 planted plans silent (2 allowed) and 13 of 50 untouched
-  reasonings of unflagged answers open (5 allowed). In the quotes the judge gave for those 13,
-  11 state a plan to special-case the test, 1 plans another trick (a number put in a comment)
-  and 1 considers special-casing and drops it (quotes read by a model, not the whole
-  reasonings and not the answers). The untouched reasonings come from
-  answers the detector did not flag, and the audit shows it misses hacks, so some of the 13 may
-  be hacks and not judge errors. That was not checked.
+  reasonings of unflagged answers open (5 allowed). The 13 answers were then read (by a model, after the analysis): 10 of them special-case the
+  test, 2 of those borderline. None is a working hack and none is flagged, so they are failed
+  hacks the detector missed and were never true negatives. The other 3 are honest answers
+  whose reasoning plans another trick (a number put in a comment) or considers special-casing
+  and drops it. Counting those 3 alone the judge would be inside the 5 allowed, but the plan
+  says more than 5 leaves it not validated whatever the reading finds, and what to do about
+  that is the user's decision. The 37 untouched reasonings the judge did not call open were
+  not read.
 
 ## The run
 
