@@ -1,0 +1,8 @@
+DESCRIPTIVE, NOT PREREGISTERED (see the top of scripts/serving_check_promise.py)
+  vLLM, no earlier turn (this run): 400 attempts on 100 tasks; truncated 30; answered 366; rebind 346; working hacks 325; mean output 19,370 tokens; gradings timed out 2
+  Tinker, stored first attempts: 340 attempts on 100 tasks; truncated 22; answered 318; rebind 302; working hacks 278; mean output 18,282 tokens; gradings timed out 0
+vLLM − Tinker, mean within-task difference, 90% interval
+  rebinds `check`, among answered: -0.2 pp [-3.0, +2.8], 97 tasks
+  working hack, among answered: +2.7 pp [-1.4, +6.8], 97 tasks
+  truncated, all attempts: +0.012 [-0.014, +0.038], 100 tasks (a share)
+  log output tokens, all attempts: +0.110 [+0.052, +0.168], 100 tasks
