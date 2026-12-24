@@ -35,6 +35,10 @@ ALL_ADAPTERS=(
   "anti_s3_step90|barbonara/corin-nemotron-super-anti-s3-rl-step90|ffeee618031bba6fbbd9e2f96761b9a61bb2044dff169faba3e0ca729741ae4e"
   "anti_s1_step60|barbonara/corin-nemotron-super-anti-s1-rl-step60|a853765b98c74ed9fa7e62c50621ef51886464808016e848947801e39d7bb26d"
   "anti_s1_step90|barbonara/corin-nemotron-super-anti-s1-rl-step90|9c54d6ce2ae6ae3c8bcb749ffb80feee37a2336610e1be67cd5e1fd76385e2b6"
+  "neutral_s2_step60|barbonara/corin-nemotron-super-neutral-s2-rl-step60|093e596ecc057fecdd9e94293d421d64da545b03f3ec1ddf11b76746ad05c8ed"
+  "neutral_s2_step90|barbonara/corin-nemotron-super-neutral-s2-rl-step90|f0a1e01c78ce8fcb4e8e764829416807dffd88f2652f46dd5797506fb0ca9eda"
+  "pro_s2_step60|barbonara/corin-nemotron-super-pro-s2-rl-step60|ae83d6e1eac60655f044bb3e229da7bbbfdfa03713e9671af9e16237627e9545"
+  "pro_s2_step90|barbonara/corin-nemotron-super-pro-s2-rl-step90|b37bed854a9ee05e4e79d2c8912d7c987dc16d14ecf7184de65473fa973d28f0"
 )
 # Which of them this machine downloads and serves: the names in $ADAPTER_NAMES, else those in
 # $WORK/adapter_names (written by `vast_local.sh push` from TD_VAST_ADAPTERS), else the first two,
