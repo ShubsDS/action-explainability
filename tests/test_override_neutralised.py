@@ -577,7 +577,7 @@ def test_an_earlier_store_is_read_from_its_file_alone(tmp_data):
 
 def test_the_plan_states_its_sizes_power_and_limits():
     cfg = o.load_cfg()
-    assert cfg["status"] == "draft" and "to_be_filled" not in cfg["power"] and "scripts/power_override_neutralised.py" in (ROOT / "prereg/override_neutralised.yaml").read_text()
+    assert cfg["status"] in ("draft", "frozen") and "to_be_filled" not in cfg["power"] and "scripts/power_override_neutralised.py" in (ROOT / "prereg/override_neutralised.yaml").read_text()
     limits = " ".join(cfg["limits"])
     for said in ("false statements", "asserted, not experienced", "issue 30", "audit", "Two checkpoints"):
         assert said in limits
