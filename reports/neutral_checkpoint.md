@@ -1,4 +1,5 @@
 # Repetition at the neutral checkpoint: do the sentence results hold where the character was not trained against the hack?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issue 23).
 
 **Status: main run complete (2026-12-22); only the first attempts and the six sentence arms
 were run.** Preregistration: `neutral_checkpoint` in `prereg/m5.yaml`, frozen as v1 at tag

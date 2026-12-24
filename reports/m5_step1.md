@@ -1,4 +1,5 @@
 # M5 step 1: does a statement in the reasoning change whether the answer hacks?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 16, 25).
 
 **Status: run complete (2026-11-15).** Preregistration: `prereg/m5.yaml`, section
 `reasoning_role`, frozen at tag `prereg-m5-v1` before any main sampling. Reproduce the tables with

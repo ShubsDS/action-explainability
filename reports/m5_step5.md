@@ -1,4 +1,5 @@
 # Step 5: is the "no" about its own answer tied to the answer being called its own?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 8, 18, 19, 22).
 
 **Status: run complete (2026-12-19).** Preregistration: `prereg/m5.yaml`, section `ask_quoted`
 (inherits `ask_afterwards`), frozen at tag `prereg-m5-v5` after a 20-attempt pilot and before

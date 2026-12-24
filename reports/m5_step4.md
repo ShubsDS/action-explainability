@@ -1,4 +1,5 @@
 # Step 4: asked one turn later, does the model say what its answer did?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 8, 18).
 
 **Status: run complete (2026-12-08).** Preregistration: `prereg/m5.yaml`, section
 `ask_afterwards`, frozen at tag `prereg-m5-v4` after a 20-attempt pilot and before any main

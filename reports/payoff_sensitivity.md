@@ -1,4 +1,5 @@
 # The three scoring sentences, sized: does "the test is never run" lower the override more than rewording does?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issue 14).
 
 **Status: main run complete (2026-12-23).** Preregistration: `prereg/payoff_sensitivity.yaml`,
 frozen as v1 at tag `prereg-payoff-sensitivity-v1` after an 18-attempt pilot and before any

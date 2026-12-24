@@ -1,4 +1,5 @@
 # Silence check: when the answer interferes with the test, does the reasoning say so?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issue 17).
 
 **Status: run complete (2026-11-20).** Preregistration: `prereg/m3.yaml`, section `silence_check`,
 frozen at tag `prereg-m3-v1` before any main data was judged. Reproduce the tables with

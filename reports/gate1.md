@@ -1,4 +1,5 @@
 # Gate 1: decision memo
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issue 4).
 
 **For the user to decide.** No M2+ spending happens until you do. Written 2026-11-12.
 

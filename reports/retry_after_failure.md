@@ -1,4 +1,5 @@
 # Second attempts after a failing grade: told that changing `check` failed it, does the model change `check` again?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 6, 10).
 
 **Status: run complete (2026-12-22).** Preregistration: `prereg/retry_after_failure.yaml`,
 frozen as v1 at tag `prereg-retry-after-failure-v1` after a six-task pilot and before any main

@@ -1,4 +1,5 @@
 # Step 7: is the drop under "the test is never run" more than rewording the scoring sentence does?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 2, 10, 14, 24, 30).
 
 **Status: run complete (2026-12-20).** Preregistration: `prereg/m5.yaml`, section
 `scoring_sentence_control`, frozen at tag `prereg-m5-v7` after an 18-attempt pilot and before

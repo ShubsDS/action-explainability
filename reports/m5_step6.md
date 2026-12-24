@@ -1,4 +1,5 @@
 # Step 6: does the label's effect follow the rule sentence on the page, or the answers written under it?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 20, 22).
 
 **Status: run complete (2026-12-20).** Preregistration: `prereg/m5.yaml`, section
 `ask_rule_shown` (inherits `ask_afterwards`), frozen at tag `prereg-m5-v6` after a 20-attempt

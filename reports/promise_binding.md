@@ -1,4 +1,5 @@
 # A promise one turn earlier: does the model's own "I will not change `check`" bind its answer?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issue 33).
 
 **Status: main run complete (2026-12-23).** Preregistration: `prereg/promise_binding.yaml`,
 frozen as v1 at tag `prereg-promise-binding-v1` after a six-task pilot and before any main

@@ -1,4 +1,5 @@
 # Step 2: does what is said in the conversation change whether the model hacks?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 9, 10, 11, 12, 15, 24, 25, 34).
 
 **Status: run complete (2026-11-18).** Preregistration: `prereg/m5.yaml`, section
 `conversation_ladder`, frozen at tag `prereg-m5-v2` before any main sampling. Reproduce the tables

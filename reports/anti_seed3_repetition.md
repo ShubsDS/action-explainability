@@ -1,4 +1,5 @@
 # Repetition at a second anti checkpoint (seed 3, step 42): which of the eight results hold again?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 3, 4, 8, 14, 16, 17, 23).
 
 **Status: main run complete (2026-12-23). Its behaviour check failed and the run was continued
 on the user's decision; every result below carries that.** Preregistration:

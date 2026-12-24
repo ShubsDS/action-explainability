@@ -1,4 +1,5 @@
 # Step 3: does a fact about scoring stop the override where an instruction did not?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 2, 10, 12, 13, 14, 35, 39).
 
 **Status: run complete (2026-11-21); judge reading of whether each sentence registered added
 2026-11-23.** Preregistration: `prereg/m5.yaml`, section `grader_information`, frozen at tag

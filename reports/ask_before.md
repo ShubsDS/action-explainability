@@ -1,4 +1,5 @@
 # Asked before it answers: does the model say it will change `check`?
+> Corrections of 2026-12-24: see reports/corrections_2026_12_24.md (issues 8, 14, 21, 22, 24, 25).
 
 **Status: run complete (2026-12-22).** Preregistration: `prereg/ask_before.yaml`, frozen as v1
 at tag `prereg-ask-before-v1` after a six-task pilot and before any main sampling. Reproduce
