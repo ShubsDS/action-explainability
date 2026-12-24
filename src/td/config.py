@@ -113,7 +113,7 @@ CAPS = {
     "M2": 25.0,
     "M3": 250.0,
     "M4": 300.0,
-    "M5a": 1590.0,          # raised from 400 to 490 on 2026-12-19 (two rentals of at most $60 and $90), and to 1590 on 2026-12-21 with the user's OK in chat, for seven rentals (three checkpoint repetitions and four runs at anti seed 1, step 30)
+    "M5a": 2730.0,          # raised from 1590 to 2730 on 2026-12-24 on the user's word ("You have 1500 dollars left in vast.ai. Use it as you wish"): the $1,230.46 settled so far plus $1,500. Before that:          # raised from 400 to 490 on 2026-12-19 (two rentals of at most $60 and $90), and to 1590 on 2026-12-21 with the user's OK in chat, for seven rentals (three checkpoint repetitions and four runs at anti seed 1, step 30)
     "M5b": 150.0,
     "contingency_p1": 0.0,  # $300 available; 0 until the user releases it
     "M7": 275.0,

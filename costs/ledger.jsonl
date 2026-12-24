@@ -316289,3 +316289,7 @@
 {"ts": 1798024151.647163, "milestone": "M3", "type": "settle", "rid": "21f0abf08a934857b8d51b77b289b8ac", "usd": 0.00043940000000000006, "usage": {"provider": "openrouter", "model": "openai/gpt-6-luna", "itok": 3654, "otok": 148}}
 {"ts": 1798024152.1032052, "milestone": "M3", "type": "settle", "rid": "81cf138d72cd4a8cbeceb56251de462d", "usd": 0.00023970000000000003, "usage": {"provider": "openrouter", "model": "openai/gpt-6-luna", "itok": 1672, "otok": 145}}
 {"ts": 1798024153.127838, "milestone": "M3", "type": "settle", "rid": "2b86da4865b8493f83bfd746efe43798", "usd": 0.00048120000000000004, "usage": {"provider": "openrouter", "model": "openai/gpt-6-luna", "itok": 3632, "otok": 236}}
+{"ts": 1798083253.40148, "milestone": "M5a", "type": "reserve", "rid": "54029d97444e47e59710d4dd9c0df46f", "usd": 190.0, "what": "rental: vast 4xA100, s3_60 (anti_s3_step60 anti_s3_step90)"}
+{"ts": 1798083275.014674, "milestone": "M5a", "type": "reserve", "rid": "04309a374ecf4a7697adacca981b066c", "usd": 190.0, "what": "rental: vast 4xA100, s3_90 (anti_s3_step60 anti_s3_step90)"}
+{"ts": 1798083296.420498, "milestone": "M5a", "type": "reserve", "rid": "4dff17cfb0634bdc8886c7e95259d772", "usd": 200.0, "what": "rental: vast 4xA100, lead_a (anti_s1_step30 anti_s3_step42)"}
+{"ts": 1798083317.954154, "milestone": "M5a", "type": "reserve", "rid": "13533d331bdd4d3a85afb58bd8027fed", "usd": 200.0, "what": "rental: vast 4xA100, lead_b (anti_s1_step30 anti_s3_step42)"}
