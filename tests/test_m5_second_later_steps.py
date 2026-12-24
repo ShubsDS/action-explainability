@@ -47,11 +47,15 @@ def _stored(monkeypatch, hacked, n=110):
 
 # ---------------------------------------------------------------- the sections
 
-def test_the_four_follow_the_three_and_each_is_a_draft_that_passes_the_section_check():
+FROZEN = ("later_step_anti_s3_60", "later_step_anti_s3_90")      # frozen on 2026-12-24 after their pilots (tag prereg-m5-v12)
+
+
+def test_the_four_follow_the_three_and_each_passes_the_section_check_draft_or_frozen():
     assert s.section_names(_doc()) == EARLIER + list(LATER)
     for name in LATER:
         cfg = s.load_cfg(section=name)
-        assert cfg["status"] == "draft" and cfg["_own"]["inherits"] == "second_checkpoint" and "frozen_on" not in cfg
+        assert cfg["status"] == ("frozen" if name in FROZEN else "draft") and cfg["_own"]["inherits"] == "second_checkpoint"
+        assert ("frozen_on" in cfg) == (name in FROZEN)
         s.check_section(cfg)
 
 
@@ -84,10 +88,10 @@ def test_what_is_inherited_is_the_second_checkpoints_and_the_rental_limit_is_190
     assert {k: v for k, v in cfg["cost"].items() if k not in own_cost} == {k: v for k, v in base["cost"].items() if k not in own_cost}
     assert s.arms_cfg(cfg)["arms"] == s.arms_cfg(base)["arms"] and s.reasoning_cfg(cfg)["inserts"] == s.reasoning_cfg(base)["inserts"]
     for key in s.OWN:
-        assert cfg[key] != base[key], key
+        assert cfg[key] != base[key] or (key == "status" and name in FROZEN), key
     for key in ("behaviour_check_decision", "later_stages_decision", "decided", "version"):      # about other runs; none comes with it
-        assert key not in cfg
-    assert not any(k.startswith(("built_", "pilot_")) for k in cfg)
+        assert key not in cfg or (key == "version" and "version" in cfg["_own"])
+    assert not any(k.startswith(("built_", "pilot_")) and k not in cfg["_own"] for k in cfg)
 
 
 def test_no_store_is_shared_between_the_seven_and_each_carries_its_checkpoints_name():
@@ -388,7 +392,7 @@ def test_the_plan_works_for_each_section_and_writes_nothing(name, tmp_data, fake
     assert (out["main run"]["first"], out["main run"]["arm"], out["PILOT"]["first"], out["PILOT"]["arm"]) == (350, 1200, 6, 36)
     assert out["main run"]["answers"] == cfg["cost"]["by_hand"]["answers"] and out["usd"][1] < 190
     text = capsys.readouterr().out
-    assert f"`{name}` status: draft; nothing is spent by --plan" in text and s.ckpt(cfg).label in text
+    assert f"`{name}` status: {cfg['status']}; nothing is spent by --plan" in text and s.ckpt(cfg).label in text
     assert "rental limit in the section: $190" in text and "a failed behaviour check does not stop this section's main run" in text
     assert not [p for p in tmp_data.rglob("*") if p.is_file() and p.stat().st_size]   # no ledger line, no row
 
@@ -399,9 +403,9 @@ def test_the_plan_of_an_earlier_section_does_not_speak_of_the_rule(tmp_data, fak
 
 
 def test_a_draft_refuses_its_main_run_on_the_command_line():
-    r = subprocess.run(["bin/td", "python", "-m", "td.experiments.m5_second", "--stage", "attempts", "--section", "later_step_anti_s3_60"],
+    r = subprocess.run(["bin/td", "python", "-m", "td.experiments.m5_second", "--stage", "attempts", "--section", "later_step_anti_s1_60"],
                        cwd=ROOT, capture_output=True, text=True, timeout=120)
-    assert r.returncode == 2 and "NotFrozen: prereg/m5.yaml `later_step_anti_s3_60` is not frozen" in r.stderr
+    assert r.returncode == 2 and "NotFrozen: prereg/m5.yaml `later_step_anti_s1_60` is not frozen" in r.stderr
 
 
 def test_the_run_script_goes_on_from_a_failure_under_the_sections_rule_and_names_its_logs(tmp_path, monkeypatch):
