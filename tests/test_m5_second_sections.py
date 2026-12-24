@@ -37,7 +37,7 @@ def _load(tmp_path, section, edit):
 # ---------------------------------------------------------------- choosing a section
 
 def test_the_default_is_the_second_checkpoint_and_only_repetition_sections_can_be_chosen():
-    assert s.section_names(_doc()) == ALL
+    assert s.section_names(_doc())[:3] == ALL                                 # the later-step sections follow (tests/test_m5_second_later_steps.py)
     assert s.load_cfg()["_section"] == s.SECTION and s.load_cfg() == s.load_cfg(section="second_checkpoint")
     for name in ("reasoning_role", "ask_quoted", "no_such_section"):        # `ask_quoted` inherits, but not from here
         with pytest.raises(ValueError, match="not a repetition section"):

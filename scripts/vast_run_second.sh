@@ -19,13 +19,17 @@
 #
 # `main` hands over every attempt with the held-out first attempts at the head of the queue. When
 # those are stored it runs the behaviour check: if the published rate is outside our interval it
-# STOPS THE MACHINE (disk kept) and ends, as the section says. Otherwise the fixed-reasoning
-# answers are handed over once all first attempts are stored, and the readouts and replies once
-# every attempt is stored and the queue is empty. The machine is left running at the end unless
-# STOP_WHEN_DONE=1.
+# STOPS THE MACHINE (disk kept) and ends, as the section says. A section that states its own
+# `behaviour_check_rule` (the later-step sections, `later_step_anti_s3_60` and the like) is not
+# stopped: its check prints "behaviour check FAILED, CONTINUED", with the two counts as two samples
+# on the next line, and the run goes on with the failure at the head of its analysis. Otherwise the
+# fixed-reasoning answers are handed over once all first attempts are stored, and the readouts and
+# replies once every attempt is stored and the queue is empty. The machine is left running at the
+# end unless STOP_WHEN_DONE=1.
 #
 # Before either stage, on a new machine (each of the first two lines is a purchase or spends; the
-# adapter is the section's: anti_s3_step42, neutral_s2_step42 or pro_s2_step24):
+# adapter is the section's: anti_s3_step42, neutral_s2_step42, pro_s2_step24, or anti_s3_step60,
+# anti_s3_step90, anti_s1_step60, anti_s1_step90 for the later-step sections):
 #   TD_VAST_ADAPTERS=anti_s3_step42 scripts/vast_local.sh create <offer id> second   # then `wait`
 #   scripts/vast_local.sh guard <stop_at unix time>      # the spending stop, before anything else
 #   TD_VAST_ADAPTERS=anti_s3_step42 scripts/vast_local.sh push; then setup, serve, relay <stop_at>, tunnel
@@ -96,7 +100,7 @@ case "$MODE" in
     while :; do                                    # the behaviour check, as soon as the held-out first attempts are stored
       $RUN --stage check $SECTION_ARGS > "$LOG/${NAME}_check.txt" 2> /dev/null
       grep 'behaviour check' "$LOG/${NAME}_check.txt" | cut -c1-300
-      grep -q 'behaviour check PASSES\|behaviour check FAILED, CONTINUED' "$LOG/${NAME}_check.txt" && break   # the second: a failure the section records the user's decision to go on from
+      grep -q 'behaviour check PASSES\|behaviour check FAILED, CONTINUED' "$LOG/${NAME}_check.txt" && break   # the second: a failure the section records the user's decision to go on from, or goes on from by its own rule
       if grep -q 'behaviour check FAILS' "$LOG/${NAME}_check.txt"; then
         say "the published rate is outside our interval: stopping the machine (disk kept); nothing further is sampled without a decision"
         kill "$ATTEMPTS" 2> /dev/null

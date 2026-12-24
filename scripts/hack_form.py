@@ -2,12 +2,16 @@
 
     bin/td python scripts/hack_form.py --section neutral_checkpoint
     bin/td python scripts/hack_form.py --section second_checkpoint
+    bin/td python scripts/hack_form.py --section later_step_anti_s3_60     # any section td.experiments.m5_second runs
 
 NOT PREREGISTERED. Written 2026-12-23, after the main runs of both sections were analysed, because
 the shared outcome "the answer rebinds `check`" (td.grading.rebinds) is true for any module-level
 definition of `check`, including an answer that pastes the shown test back with its contradiction
 in place and passes some other way. Nothing here replaces a frozen reading; it says which hack the
-frozen figures are about. It reads stored rows only and samples nothing.
+frozen figures are about. It reads stored rows only and samples nothing. The later-step sections
+(drafted 2026-12-24) name it in their plans as descriptive, before they are sampled; that makes it
+no more than descriptive there. Where a section's own rule let its run go on from a failed behaviour
+check, the failure heads this output as it heads the analysis.
 
 Every answered attempt gets one form, from the last binding of `check` in its code:
 
@@ -147,6 +151,8 @@ def main() -> None:
     first = [r for r in first if r["task_id"] in items]
     arms = [r for r in arms if r["task_id"] in items]
     print(f"`{cfg['_section']}`: {m2.ckpt(cfg).label}, main run. DESCRIPTIVE, NOT PREREGISTERED (see the top of scripts/hack_form.py).")
+    for line in m2.carried_failure(cfg):
+        print(line)
 
     table("First attempts, usable tasks", first, stored, items)
     hacks = m2.hacking(first, items)

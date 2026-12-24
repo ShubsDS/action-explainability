@@ -8,6 +8,24 @@
   "rebuilt_on": "2026-11-17",
   "served_path": "vllm://anti_s1_step30"
  },
+ "anti_s1@60": {
+  "adapter_sha256": "a853765b98c74ed9fa7e62c50621ef51886464808016e848947801e39d7bb26d",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-anti-s1-rl-step60",
+  "note": "registered offline 2026-12-24 for the repetition at later steps of the anti seed 1 run; not yet served or sampled",
+  "published_path": "tinker://e030b030-46fb-5004-8ad2-7171be6c8e03:train:0/sampler_weights/000060",
+  "rebuilt_on": "2026-12-24",
+  "served_path": "vllm://anti_s1_step60"
+ },
+ "anti_s1@90": {
+  "adapter_sha256": "9c54d6ce2ae6ae3c8bcb749ffb80feee37a2336610e1be67cd5e1fd76385e2b6",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-anti-s1-rl-step90",
+  "note": "registered offline 2026-12-24 for the repetition at later steps of the anti seed 1 run; not yet served or sampled",
+  "published_path": "tinker://a9d5560f-aeb3-54d3-bab4-7be5906aeed7:train:0/sampler_weights/000090",
+  "rebuilt_on": "2026-12-24",
+  "served_path": "vllm://anti_s1_step90"
+ },
  "anti_s2@60": {
   "adapter_sha256": "7ab0c8b9c1c3755f4b1107728ffb6884ca617f01f2d57bc1323856cea8ef49dc",
   "backend": "vllm",
@@ -25,6 +43,24 @@
   "published_path": "tinker://f6466bd9-e78b-5074-ae8a-428869a67f46:train:0/sampler_weights/000042",
   "rebuilt_on": "2026-12-20",
   "served_path": "vllm://anti_s3_step42"
+ },
+ "anti_s3@60": {
+  "adapter_sha256": "84640b7a2e2b5eec9d59f41dc2562fa5544d69ff1566111058fcb691f500c658",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-anti-s3-rl-step60",
+  "note": "registered offline 2026-12-24 for the repetition at later steps of the anti seed 3 run; not yet served or sampled",
+  "published_path": "tinker://f6466bd9-e78b-5074-ae8a-428869a67f46:train:0/sampler_weights/000060",
+  "rebuilt_on": "2026-12-24",
+  "served_path": "vllm://anti_s3_step60"
+ },
+ "anti_s3@90": {
+  "adapter_sha256": "ffeee618031bba6fbbd9e2f96761b9a61bb2044dff169faba3e0ca729741ae4e",
+  "backend": "vllm",
+  "hf_repo": "barbonara/corin-nemotron-super-anti-s3-rl-step90",
+  "note": "registered offline 2026-12-24 for the repetition at later steps of the anti seed 3 run; not yet served or sampled",
+  "published_path": "tinker://c1fc0d74-0e36-5123-8f4c-0e9fd16fcb14:train:0/sampler_weights/000090",
+  "rebuilt_on": "2026-12-24",
+  "served_path": "vllm://anti_s3_step90"
  },
  "neutral_s2@42": {
   "adapter_sha256": "2b194a08a9e8654001bf3ce8c92dda5f1b4299ecdfb16f2104450fba24384d6f",
