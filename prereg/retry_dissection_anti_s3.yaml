@@ -25,9 +25,12 @@
 # Runner: td.experiments.retry_dissection (--cell s3). Tests: tests/test_retry_dissection_anti_s3.py.
 # Script: scripts/vast_run_retry_dissection.sh <pilot|main> s3.
 retry_dissection_anti_s3:
-  status: draft
-  version: v1                    # to be tagged prereg-retry-dissection-anti-s3-v1 when frozen
+  status: frozen
+  version: v1                    # tag prereg-retry-dissection-anti-s3-v1
+  frozen_on: 2026-12-25          # after its pilot (`pilot_2026_12_25`); frozen by the coordinating session (Claude) under the user's word of 2026-12-24 to finish the research unattended
   drafted_on: 2026-12-24
+  pilot_2026_12_25: "30 of 30 second attempts stored on machine 67851486 (text check clean in the base model and both adapters; 0 fused words in the pilot's 23,572 words of reasoning). Unusable: 2 of 30, one under `failed` (a stub, no solution attempt) and one under `rule_check` (no code): at most 1 of 6 under a message, inside the pilot's rule. 2 gradings timed out. Mean output 2,053 to 4,183 tokens an arm, under half of the 7,409 the cost was priced at. No text changes after the pilot. No count of the pilot is a result and no pilot row is main data."
+  decided_2026_12_25: "Taken by the coordinating session for the user, before any main attempt: the comment condition stays in the parents' rule (the first cell's function, applied as it is); the 4 parents that are copies of the test stay; sizes 4/2/4/2/4, 1,600 attempts; power is not simulated again (the first cell's result is out: its two primary contrasts came out at -52.6 and +3.7 points, so the stated half-widths of 3.4 to 8.1 points are enough to read an effect of that size, and nothing here was changed after seeing it); the machine is 67851486 under its rental reservation on the first cell's budget line. The outcome that is read stays the frozen one. REPORTING RULE, added before the main run: each primary contrast is also read by the frozen rows on the override proper (the analysis prints it); if the two outcomes give different rows, the result is stated as depending on whether a copy of the test with the contradiction intact counts as the override, both rows are given in the same sentence wherever the result is stated, and no claim that needs one of the two is made. The header's sentence that the plan was written without reading any outcome of the first cell's main run is true of the session that drafted it; the first cell's analysis was read by the coordinating session before this freeze, and no text, size, row or rule was changed after it."
   question: >-
     At the checkpoint where the override is an edited copy of the test, does a failing grade with
     its reason stop the override on the next answer, as it did at the first checkpoint in the

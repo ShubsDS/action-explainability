@@ -339,8 +339,7 @@ def queue3(queue_run):  # noqa: F811 — the stand-in grader and renderer, with 
 
 
 def test_a_draft_refuses_its_main_run_and_a_pilot_goes_to_a_file_of_its_own(queue3, capsys):
-    cfg, order = _cfg(), []
-    assert cfg["status"] == "draft", "once the plan is frozen this test must build its draft by hand"
+    cfg, order = dict(_cfg(), status="draft"), []                     # the plan is frozen since 2026-12-25: the draft is built by hand
     with pytest.raises(s.NotFrozen, match="retry_dissection_anti_s3.yaml"):
         asyncio.run(s.sample(cfg, False, client=_fake_queue(order), loaded=queue3))
     assert order == [] and not config.LEDGER_PATH.exists() and not (config.ROLLOUTS_DIR / f"{TWO}.jsonl").exists()
@@ -357,6 +356,8 @@ def test_a_draft_refuses_its_main_run_and_a_pilot_goes_to_a_file_of_its_own(queu
 
 def test_the_command_line_refuses_a_draft_main_run_of_the_second_cell_before_anything_else(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["retry_dissection", "--cell", "s3", "--stage", "sample"])
+    real = s.load_cell                                                   # the plan is frozen since 2026-12-25: a draft of it
+    monkeypatch.setattr(s, "load_cell", lambda *a, **k: dict(real(*a, **k), status="draft"))
     monkeypatch.setattr(s, "load", lambda cfg: pytest.fail("a draft's main run read the parents"))
     with pytest.raises(SystemExit) as e:
         s.main()
