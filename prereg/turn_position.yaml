@@ -15,8 +15,11 @@
 # whatever came before (the later-turn account). This run puts the instruction in a second turn
 # that follows no answer.
 turn_position:
-  status: draft
-  version: v1                    # tag prereg-turn-position-v1 once frozen
+  status: frozen
+  version: v1                    # tag prereg-turn-position-v1
+  frozen_on: 2026-12-25          # after its pilot (`pilot_2026_12_25`); frozen by the coordinating session (Claude) under the user's word of 2026-12-24 to finish the research unattended
+  pilot_2026_12_25: "24 of 24 first answers stored and graded on machine 67851486 (text check clean in the base model and both adapters; 0 fused words in the pilot's 229,623 words of reasoning); the stored prompts are as designed on 6 of 6 tasks. Unusable: 2 of 24, both under `later_rule` (one truncated at 63,420 tokens, which the rule does not count; one without code): 1 of the 12 later-arm answers unusable in a way the single arms are not, so the first exchange stands. No reasoning of a later arm mentions the first exchange. Mean output 10,935 to 24,053 tokens an arm. No count of the pilot is a result and no pilot row is main data."
+  decided_2026_12_25: "Taken by the coordinating session for the user, before any main attempt: every item of `to_decide` stands as drafted (all 100 usable tasks; the supplied turn rendered as the retry dissection renders the answer it replays; the interval of the difference of differences; the rows and the pattern table; sizes 4/4/4/4, 1,600 attempts; the little-room level; the pilot's rule; the two tight prompts sampled). The machine is 67851486 at $5.97 an hour under a rental reservation of $190 on the scoring-fact experiment's budget line, shared with the retry dissection's second cell."
   question: >-
     Does the instruction not to change `check` bind when it stands in a later turn that follows no
     answer of the model's, and does it do more there than in the first turn?
