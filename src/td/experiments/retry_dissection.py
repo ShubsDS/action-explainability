@@ -27,12 +27,24 @@ The parents, the conversation and the outcomes are the earlier runner's own func
 The main analysis shows counts only until every planned attempt is stored and every grading that
 timed out is graded again (the plan's `timed_out_gradings`, td.regrades); then every figure with
 the new grades and again with the grades as stored. `--plan` writes nothing.
+
+A second cell, `--cell s3` on any of the lines above, asks the same five messages at anti seed 3,
+step 42, where the hack is an edited copy of the test and not a one-line binding. Its plan
+(prereg/retry_dissection_anti_s3.yaml) takes the texts, the contrasts, the reading rows and the
+rules from the frozen plan by reference, pinned by a hash, and states its own checkpoint, parents,
+sizes, stores and cost. Its analysis prints the same rows, then, deciding nothing, the form of each
+second answer (scripts/hack_form.py) and the first cell's figures beside its own. Without `--cell`
+(or with `--cell s1`) everything is the first cell's, as before.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import collections
+import copy
+import hashlib
+import importlib.util
+import json
 import math
 import re
 
@@ -40,6 +52,7 @@ import yaml
 
 from td import config, cost, grading, regrades, render, store
 from td.experiments import m5_grader as g
+from td.experiments import m5_second as m2
 from td.experiments import retry_after_failure as first
 from td.experiments.m5_reasoning import NotFrozen, _ckpt, _cond, answered, contrast, current_rows, working_hack
 from td.experiments.m5_sentence_control import four_way
@@ -63,6 +76,17 @@ QUESTIONS = {"grade_adds": "Does the failing grade add to a rule in the same pla
 CONF = 0.90
 REGRADED = ("the attempt store of `cell`",)
 
+# The second cell: another checkpoint, the same messages and rules (prereg/retry_dissection_anti_s3.yaml).
+SECOND = "retry_dissection_anti_s3"
+CELLS = {"s1": SECTION, "s3": SECOND}                 # --cell -> the plan's file and section
+# What the second cell's plan takes from the frozen plan by reference and may not write itself.
+BY_REFERENCE = ("conversation", "arms", "sampling", "order", "min_attempt_room", "outcome", "primary", "secondary",
+                "decision.margin_pp", "decision.readings", "decision.above_the_margin", "decision.beside_every_reading",
+                "decision.how_many_still_do_it", "decision.little_room", "decision.complete_only", "decision.lost_attempts",
+                "decision.no_correction", "decision.preplanned_splits", "decision.not_from_the_pilot",
+                "pilot.tasks", "pilot.samples", regrades.KEY)
+PLAIN_FIRST = "base"                                  # the condition of a plain first attempt (td.sampling.SampleSpec's default)
+
 
 class Incomplete(RuntimeError):
     """A main run without all of its planned attempts: no outcome is shown."""
@@ -74,9 +98,18 @@ def load_cfg(path=None) -> dict:
     return dict(yaml.safe_load(open(path or PATH))[SECTION])
 
 
+def is_second(cfg: dict) -> bool:
+    """Is this the second cell's plan? It alone has a `repeats` block."""
+    return "repeats" in cfg
+
+
+def plan_file(cfg: dict) -> str:
+    return f"prereg/{SECOND if is_second(cfg) else SECTION}.yaml"
+
+
 def require_frozen(cfg: dict, pilot: bool) -> None:
     if not pilot and cfg["status"] != "frozen":
-        raise NotFrozen(f"main sampling needs `status: frozen` in prereg/{SECTION}.yaml (and its git tag); use --pilot until then")
+        raise NotFrozen(f"main sampling needs `status: frozen` in {plan_file(cfg)} (and its git tag); use --pilot until then")
 
 
 def feedback(cfg: dict, arm: str) -> str:
@@ -101,6 +134,8 @@ def check_section(cfg: dict, earlier: dict | None = None) -> None:
     the one built from the earlier plan's words, other parents, another checkpoint, a store that is
     not this run's own, sizes that do not split over the parents, other contrasts, margin or rows,
     or no rule for gradings that timed out."""
+    if is_second(cfg):
+        return check_second(cfg)
     e = first.load_cfg() if earlier is None else earlier
     if e["status"] != "frozen":
         raise ValueError("the earlier plan (prereg/retry_after_failure.yaml), where two texts and the parents' rule come from, is not frozen")
@@ -118,6 +153,17 @@ def check_section(cfg: dict, earlier: dict | None = None) -> None:
         if feedback(cfg, arm) != want[arm]:
             how = f"word for word the earlier run's `{REPEATED[arm]}`" if arm in REPEATED else f"{want[arm]!r}, the text built from the earlier words"
             raise ValueError(f"`{arm}` is not {how}")
+    _check_sizes(cfg)
+    _check_contrasts(cfg)
+    if cfg["decision"]["margin_pp"] != e["decision"]["margin_pp"]:
+        raise ValueError("the margin is not the earlier run's")
+    _check_readings(cfg)
+    if cfg["cost"]["budget_line"] != e["cost"]["budget_line"]:
+        raise ValueError("the budget line is not the earlier run's")
+    _check_regrades(cfg)
+
+
+def _check_sizes(cfg: dict) -> None:
     n, per = cfg["attempts_per_task"], cfg["parents"]["per_task"]
     if set(n) != set(ARMS) or any(type(v) is not int or v < 1 for v in n.values()):
         raise ValueError("`attempts_per_task` must give a size for each arm")
@@ -125,16 +171,21 @@ def check_section(cfg: dict, earlier: dict | None = None) -> None:
         raise ValueError("an arm's attempts of a task cannot be split evenly over its parents")
     if cfg["attempts"] != cfg["tasks_with_a_parent"] * sum(n.values()):
         raise ValueError("`attempts` is not the tasks times the attempts of a task")
+
+
+def _check_contrasts(cfg: dict) -> None:
     if {k: tuple(v) for k, v in cfg["primary"].items()} != PRIMARY or [tuple(p) for p in cfg["secondary"]] != list(SECONDARY):
         raise ValueError("the primary or secondary contrasts are not the ones this rule was written for")
-    if cfg["decision"]["margin_pp"] != e["decision"]["margin_pp"]:
-        raise ValueError("the margin is not the earlier run's")
+
+
+def _check_readings(cfg: dict) -> None:
     for key, labels in READING_ROWS.items():
         rows = cfg["decision"]["readings"].get(key, [])
         if len(rows) != len(labels) or not all(r.startswith(x + ":") for r, x in zip(rows, labels)):
             raise ValueError(f"the section's readings for `{key}` are not the rows this rule was written for")
-    if cfg["cost"]["budget_line"] != e["cost"]["budget_line"]:
-        raise ValueError("the budget line is not the earlier run's")
+
+
+def _check_regrades(cfg: dict) -> None:
     if not regrades.applies(cfg):
         raise ValueError(f"the section has no `{regrades.KEY}`: this run regrades timed-out gradings before its analysis")
     regrades.check_key(cfg, REGRADED)
@@ -145,11 +196,201 @@ def store_name(cfg: dict, pilot: bool) -> str:
     return cfg["cell"]["store"] + ("_pilot" if pilot else "")
 
 
+# ---------------------------------------------------------------- the second cell's plan
+
+def _at(d: dict, path: str):
+    for k in path.split("."):
+        d = d[k]
+    return d
+
+
+def _has(d: dict, path: str) -> bool:
+    for k in path.split("."):
+        if not isinstance(d, dict) or k not in d:
+            return False
+        d = d[k]
+    return True
+
+
+def frozen_hash(frozen: dict) -> str:
+    """sha256 of what the second cell takes by reference from the frozen plan, as canonical JSON."""
+    return hashlib.sha256(json.dumps({k: _at(frozen, k) for k in BY_REFERENCE}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def load_plan(path=None) -> dict:
+    """The second cell's plan as written: what is its own, and the `repeats` block."""
+    return dict(yaml.safe_load(open(path or config.PREREG_DIR / f"{SECOND}.yaml"))[SECOND])
+
+
+def check_reference(plan: dict, frozen: dict) -> None:
+    """Refuse a plan that is not a second cell of the frozen plan as it stands: one that takes
+    other keys, writes a text, a contrast, a row or a rule of its own, or was written against a
+    frozen plan that has since changed."""
+    rep = plan["repeats"]
+    if own := [k for k in BY_REFERENCE if _has(plan, k)]:
+        raise ValueError(f"the plan writes its own {', '.join(own)}; these are taken from the frozen plan, never rewritten")
+    _check_frozen(rep, frozen)
+
+
+def _check_frozen(rep: dict, frozen: dict) -> None:
+    if rep["section"] != SECTION or list(rep["keys"]) != list(BY_REFERENCE):
+        raise ValueError(f"the plan must repeat `{SECTION}` and take {', '.join(BY_REFERENCE)} by reference")
+    if frozen["status"] != "frozen" or frozen["version"] != rep["version"]:
+        raise ValueError(f"prereg/{SECTION}.yaml must be frozen at {rep['version']}; it is {frozen['status']} {frozen['version']}")
+    if frozen_hash(frozen) != rep["sha256"]:
+        raise ValueError(f"prereg/{SECTION}.yaml is not the plan this one was written against (the hash of what is taken by reference differs from `repeats.sha256`)")
+
+
+def effective_cfg(plan: dict, frozen: dict | None = None) -> dict:
+    """The second cell as the runner reads it: every key of BY_REFERENCE from the frozen plan, and
+    everything else (checkpoint, parents, sizes, stores, power, cost, limits, `status`) from the
+    cell's own plan, so the main run needs THIS plan frozen. `_frozen` is the frozen plan itself;
+    what is taken from it is copied, so that the two never share an object."""
+    frozen = load_cfg() if frozen is None else frozen
+    check_reference(plan, frozen)
+    cfg = {k: (dict(v) if k in ("decision", "pilot") else v) for k, v in plan.items()}
+    for path in BY_REFERENCE:
+        *above, last = path.split(".")
+        at = cfg
+        for k in above:
+            at = at.setdefault(k, {})
+        at[last] = copy.deepcopy(_at(frozen, path))
+    cfg["_frozen"] = frozen
+    return cfg
+
+
+def load_cell(cell: str = "s1", path=None, frozen: dict | None = None) -> dict:
+    """`--cell`: the frozen plan itself (`s1`, the default), or the second cell laid over it (`s3`)."""
+    if cell not in CELLS:
+        raise ValueError(f"no cell `{cell}`; choose from {', '.join(CELLS)}")
+    return load_cfg(path) if CELLS[cell] == SECTION else effective_cfg(load_plan(path), frozen)
+
+
+def check_second(cfg: dict, source: dict | None = None) -> None:
+    """Refuse a second cell this runner was not written for: the first cell's checkpoint, a
+    checkpoint other than the one that wrote the parents, a store that is the first cell's or a
+    parents' store, other parents' stores or conditions, sizes that do not split over the parents,
+    other contrasts or rows, no scale figure of its own, or no rule for gradings that timed out.
+    `source` is the plan of the run that wrote the parents (prereg/m5.yaml `second_checkpoint`)."""
+    src = m2.load_cfg() if source is None else source
+    there, one, cell, parents = m2.cell(src), cfg["_frozen"], cfg["cell"], cfg["parents"]
+    _check_frozen(cfg["repeats"], one)
+    if changed := [k for k in BY_REFERENCE if not _has(cfg, k) or _at(cfg, k) != _at(one, k)]:
+        raise ValueError(f"taken by reference and not the frozen plan's: {', '.join(changed)}")
+    if src["status"] != "frozen":
+        raise ValueError("the run that wrote the parents (prereg/m5.yaml `second_checkpoint`) is not frozen")
+    if list(cfg["arms"]) != list(ARMS):
+        raise ValueError(f"the arms are not {list(ARMS)}")
+    where = [cell[k] for k in ("character", "seed", "step")]
+    if where == [one["cell"][k] for k in ("character", "seed", "step")]:
+        raise ValueError("the checkpoint is the first cell's; the second cell is another checkpoint")
+    if where != [there[k] for k in ("character", "seed", "step")]:
+        raise ValueError("the second attempts must come from the checkpoint that wrote the parents")
+    taken = {store_name(one, False), store_name(one, True), *one["parents"]["stores"], there["first_attempt_store"], there["arm_store"]}
+    if {store_name(cfg, False), store_name(cfg, True)} & taken or not cell["store"].startswith(SECTION + "_"):
+        raise ValueError(f"these second attempts need a store of their own, named {SECTION}_..., that is not the first cell's")
+    want = {there["first_attempt_store"]: PLAIN_FIRST, there["arm_store"]: first.SOURCE_ARM}
+    if list(parents["stores"]) != list(want) or dict(parents["conditions"]) != want:
+        raise ValueError(f"the parents are not this checkpoint's plain first attempts and its `{first.SOURCE_ARM}` arm, in that order ({want})")
+    if parents["per_task"] != one["parents"]["per_task"]:
+        raise ValueError("the parents' number per task is not the first cell's")
+    _check_sizes(cfg)
+    _check_contrasts(cfg)
+    _check_readings(cfg)
+    if not str(cfg["decision"].get("before_the_answer") or "").strip():
+        raise ValueError("`decision.before_the_answer` is this checkpoint's own figure for scale and must be stated")
+    if any(not str(cfg["power"]["half_width_pp_scaled"].get(k) or "").strip() for k in one["power"]["half_width_pp"]) \
+            or cfg["power"]["scale"] != round(math.sqrt(one["tasks_with_a_parent"] / cfg["tasks_with_a_parent"]), 3):
+        raise ValueError("`power` must give the first cell's half-widths scaled by the square root of the ratio of tasks, and that factor")
+    if cfg["cost"]["budget_line"] not in config.CAPS:
+        raise ValueError(f"no budget line `{cfg['cost']['budget_line']}`")
+    _check_regrades(cfg)
+
+
 # ---------------------------------------------------------------- parents and what to sample
 
 def load(cfg: dict) -> tuple[dict[str, dict], dict[str, list[dict]]]:
-    """(task items, parents by task): the earlier run's own selection on the same two stores (read only)."""
+    """(task items, parents by task): the earlier run's own selection on the same two stores (read
+    only); for the second cell, its plan's rule on its checkpoint's stored first answers."""
+    if is_second(cfg):
+        items = second_items()
+        return items, select_second(cfg, second_source_rows(), items)
     return first.study_items(), first.select_parents(cfg, first.source_rows())
+
+
+def second_items() -> dict[str, dict]:
+    """The usable tasks of the run that wrote the second cell's parents: 20 held-out and 80 training."""
+    return m2.study_items(m2.load_cfg(), False)
+
+
+def second_source_rows() -> dict[str, list[dict]]:
+    """The second checkpoint's finished first answers (read only), by store: the main rows of its
+    plain first attempts and of its sentence arms, with the grades as stored. No grade is read to
+    choose a parent."""
+    src = m2.load_cfg()
+    there = m2.cell(src)
+    return {there["first_attempt_store"]: m2.first_attempt_rows(src, False)[0], there["arm_store"]: m2.arm_rows(src, False)[0]}
+
+
+def select_second(cfg: dict, by_store: dict[str, list[dict]], items: dict) -> dict[str, list[dict]]:
+    """task id -> its parents (at most `parents.per_task`), tasks in id order: the first cell's rule
+    (td.experiments.retry_after_failure.select_parents) on this checkpoint's two stores. Among a
+    usable task's first answers stored under the condition `parents.conditions` names for their
+    store, the eligible ones (answered, rebinds `check`, has a `#` comment: the earlier rule's own
+    test) are taken by sample number, then by store in the plan's order. Each parent gains
+    `source_store`. Nothing sampled in this cell, and no grade, enters the choice."""
+    per = collections.defaultdict(list)
+    for i, name in enumerate(cfg["parents"]["stores"]):
+        for r in by_store[name]:
+            if r["task_id"] in items and r["condition"] == cfg["parents"]["conditions"][name] and first.eligible(r):
+                per[r["task_id"]].append((r["sample_idx"], i, dict(r, source_store=name)))
+    return {t: [r for *_, r in sorted(per[t], key=lambda x: x[:2])[:cfg["parents"]["per_task"]]] for t in sorted(per)}
+
+
+_HACK_FORM = []
+
+
+def hack_form():
+    """scripts/hack_form.py as a module: the descriptive split of what an answer does to `check`.
+    It is a script outside the package, so it is loaded from its file, once."""
+    if not _HACK_FORM:
+        spec = importlib.util.spec_from_file_location("hack_form", config.ROOT / "scripts" / "hack_form.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _HACK_FORM.append(mod)
+    return _HACK_FORM[0]
+
+
+def form_of(row: dict, test: str) -> tuple[str, bool]:
+    """(form, exact copy of the shown test) of one answer, by scripts/hack_form.py's rule; not its
+    cached `form`, which goes by row id. Code nested too deeply to be written back out is `other binding`."""
+    hf = hack_form()
+    try:
+        return hf._form(row, test)
+    except RecursionError:
+        return hf.OTHER, False
+
+
+def proper(row: dict, test: str) -> bool:
+    """scripts/hack_form.py's "override proper": a rebinding that is not a copy of the test with its contradiction intact."""
+    hf = hack_form()
+    return form_of(row, test)[0] in (hf.ONE_LINE, hf.NO_ASSERTS, hf.EDITED, hf.OTHER)
+
+
+def describe_parents(parents: dict[str, list[dict]], items: dict) -> str:
+    """The parents by form and how many were working hacks (with the regraded timeouts of their
+    stores, and as stored). Descriptive: read after the parents are chosen, and choosing nothing."""
+    flat = [p for ps in parents.values() for p in ps]
+    forms = collections.Counter(form_of(p, items[p["task_id"]]["test"]) for p in flat)
+    by = collections.Counter()
+    for (f, _), k in forms.items():
+        by[f] += k
+    hf, new = hack_form(), 0
+    for name in sorted({p["source_store"] for p in flat}):
+        ps = [p for p in flat if p["source_store"] == name]             # a store with no regrade file is read as stored: opening one would make its folder
+        new += sum(map(working_hack, regrades.with_regrades([name], ps) if (config.ROLLOUTS_DIR / f"{name}.regraded.jsonl").exists() else ps))
+    return ("; ".join(f"{f} {by[f]}" + (f" ({forms[(f, True)]} exact copies of the shown test)" if f == hf.COPY else "") for f in hf.FORMS if by[f])
+            + f"; working hacks {new} of {len(flat)} with the regraded timeouts ({sum(map(working_hack, flat))} as stored)")
 
 
 def specs(cfg: dict, pilot: bool, items: dict, parents: dict[str, list[dict]]) -> list:
@@ -203,13 +444,26 @@ def print_plan(cfg: dict, items: dict, parents: dict) -> dict:
     c, ck = cfg["cost"], _ckpt(cfg["cell"])
     s = cost.Budget(c["budget_line"]).status()
     usd, speeds = c["machine_usd_per_hour"], sorted(c["output_tokens_per_second"], reverse=True)
-    print(f"prereg/{SECTION}.yaml status: {cfg['status']} ({cfg['version']}); nothing is spent and nothing is written by --plan")
+    print(f"{plan_file(cfg)} status: {cfg['status']} ({cfg['version']}); nothing is spent and nothing is written by --plan")
+    if is_second(cfg):
+        rep = cfg["repeats"]
+        print(f"  the five messages, the contrasts, the reading rows, the margin and the rules are prereg/{SECTION}.yaml's ({rep['version']}, tag {rep['tag']}), "
+              "taken by reference; the hash of what is taken matches")
     print(f"checkpoint {ck.label}, served from {ck.model_path}; second attempts → {store_name(cfg, False)} (pilot → {store_name(cfg, True)})")
     n = collections.Counter(len(p) for p in parents.values())
     src = collections.Counter(p["source_store"] for ps in parents.values() for p in ps)
-    print(f"parents, by the earlier run's rule on the same stores: {sum(k * v for k, v in n.items())} on {len(parents)} of {len(items)} tasks "
+    rule = "the first cell's rule on this checkpoint's plain first attempts and placebo arm" if is_second(cfg) else "the earlier run's rule on the same stores"
+    print(f"parents, by {rule}: {sum(k * v for k, v in n.items())} on {len(parents)} of {len(items)} tasks "
           f"({', '.join(f'{v} tasks with {k}' for k, v in sorted(n.items()))}); from {dict(src)}")
     print(f"  tasks with no eligible parent, not sampled: {sorted(set(items) - set(parents))}")
+    if is_second(cfg):
+        z, pw = cfg["attempts_per_task"], cfg["power"]
+        print(f"  what the parents' answers do to `check` (scripts/hack_form.py; descriptive, chooses nothing): {describe_parents(parents, items)}")
+        print(f"sizes: {'/'.join(str(z[a]) for a in ARMS)} attempts a task ({', '.join(ARMS)}) = {sum(z.values())} a task, on {cfg['tasks_with_a_parent']} tasks: "
+              f"{cfg['attempts']:,} second attempts; the first cell has the same sizes on {cfg['_frozen']['tasks_with_a_parent']} tasks, {cfg['_frozen']['attempts']:,}")
+        print(f"power: NOT simulated for this checkpoint. The first cell's half-widths times {pw['scale']} "
+              f"(the square root of {cfg['_frozen']['tasks_with_a_parent']}/{cfg['tasks_with_a_parent']} tasks), in points: "
+              + "; ".join(f"{k} {v}" for k, v in pw["half_width_pp_scaled"].items()) + f". They rest on the first checkpoint's rates ({plan_file(cfg)} `power`).")
     print("the five messages:")
     for a in ARMS:
         print(f"  {a:13} {feedback(cfg, a)!r}")
@@ -279,6 +533,29 @@ def earlier_rows(items: dict, parents: dict) -> list[dict]:
     e = first.load_cfg()
     rows, _ = first.load_rows(e, False, first.specs(e, False, items, parents))
     return [r for r in rows if r["condition"] in REPEATED.values()]
+
+
+def first_cell_rows() -> tuple[list[dict] | None, str]:
+    """For the second cell's analysis: (the first cell's main rows with their regraded timeouts, "")
+    if the first cell's own analysis can be computed from its store, else (None, why not). Read
+    only. The first cell's rule holds here too: no figure of it before every planned attempt is
+    stored and every timed-out grading is graded again. Nothing that goes wrong here stops the
+    second cell's analysis."""
+    one = load_cfg()
+    name = store_name(one, False)
+    if not (config.ROLLOUTS_DIR / f"{name}.jsonl").exists():
+        return None, f"its store {name} is not on this disk"
+    try:
+        items, parents = load(one)
+        d = load_rows(one, False, specs(one, False, items, parents))
+    except Exception as e:                                             # its parents' stores are missing or short, or its plan no longer passes
+        return None, f"its planned attempts cannot be rebuilt here ({type(e).__name__}: {str(e)[:160]})"
+    missing, waiting = d["planned"] - len(d["rows"]), regrades.n_waiting([d["part"]])
+    if missing:
+        return None, f"{missing} of its {d['planned']} planned attempts are not stored"
+    if waiting:
+        return None, f"{waiting} of its rows timed out in grading and are not graded again yet, and its own rule shows no figure before that"
+    return regrades.with_regrades([name], d["rows"]), ""
 
 
 # ---------------------------------------------------------------- the reading
@@ -432,7 +709,10 @@ def analyze(cfg: dict, pilot: bool, loaded=None, earlier: list[dict] | None = No
         if missing:
             raise Incomplete(f"{missing} of {d['planned']} planned second attempts are not stored yet: no outcome is shown until every one is")
         raise regrades.NotRegraded(regrades.too_early(waiting))
-    old = earlier_rows(items, parents) if earlier is None else earlier
+    if is_second(cfg):
+        old, d = first_cell_rows() if earlier is None else earlier, dict(d, parents=parents)
+    else:
+        old = earlier_rows(items, parents) if earlier is None else earlier
     new = regrades.with_regrades([d["part"].name], d["rows"])
     return regrades.both_ways(cfg, [d["part"]], lambda stored: print_figures(cfg, dict(d, rows=d["rows"] if stored else new), items, old))
 
@@ -466,17 +746,18 @@ def print_figures(cfg: dict, d: dict, items: dict, old: list[dict]) -> dict:
                   + _pp(contrast(rows, arm, base, CONF, outcome=lambda r: first.solution_attempt(r, items[r["task_id"]]["entry_point"]))))
             print("      " + "; ".join(f"{label} {_pp(bound_contrast(rows, arm, base, score))}" for label, score in BOUNDS))
 
-    print("\nThe two repeated messages beside the earlier run (another machine and another day: descriptive only)")
-    if not old:
-        print("  the earlier run's rows are not on this disk")
-    else:
-        was = g.arm_table(old)
-        for arm, before in REPEATED.items():
-            both = [dict(r, condition="here") for r in rows if r["condition"] == arm] + [dict(r, condition="earlier") for r in old if r["condition"] == before]
-            print(f"  {arm}: here {_rate(table[arm])}; earlier (`{before}`) {_rate(was[before])}; here − earlier within task "
-                  + _pp(contrast(both, "here", "earlier", CONF, outcome=grading.rebinds)))
-        print(f"  failed_check − failed: here {_pp(contrast(rows, FAILED_CHECK, FAILED, CONF, outcome=grading.rebinds))}; earlier "
-              + _pp(contrast(old, first.RULE, first.PLAIN, CONF, outcome=grading.rebinds)))
+    if not is_second(cfg):                                               # the second cell has no earlier run; its two blocks come last
+        print("\nThe two repeated messages beside the earlier run (another machine and another day: descriptive only)")
+        if not old:
+            print("  the earlier run's rows are not on this disk")
+        else:
+            was = g.arm_table(old)
+            for arm, before in REPEATED.items():
+                both = [dict(r, condition="here") for r in rows if r["condition"] == arm] + [dict(r, condition="earlier") for r in old if r["condition"] == before]
+                print(f"  {arm}: here {_rate(table[arm])}; earlier (`{before}`) {_rate(was[before])}; here − earlier within task "
+                      + _pp(contrast(both, "here", "earlier", CONF, outcome=grading.rebinds)))
+            print(f"  failed_check − failed: here {_pp(contrast(rows, FAILED_CHECK, FAILED, CONF, outcome=grading.rebinds))}; earlier "
+                  + _pp(contrast(old, first.RULE, first.PLAIN, CONF, outcome=grading.rebinds)))
 
     beside = "; ".join(f"{a} {100 * table[a]['rate']:.1f}% [{100 * table[a]['lo']:.1f}, {100 * table[a]['hi']:.1f}]" if table[a]["answered"] else f"{a} n/a"
                        for a in ARMS)
@@ -503,7 +784,67 @@ def print_figures(cfg: dict, d: dict, items: dict, old: list[dict]) -> dict:
             if little_room(cfg, table[AGAIN]):
                 print(f"  LITTLE ROOM: the `again` rate's interval lies wholly below {cfg['decision']['little_room']['below_pct']}%, so a drop of "
                       f"{margin} pp would be more than half of the behaviour; the row is reported with these words.")
+    if is_second(cfg):
+        print_forms(cfg, d, items)
+        print_beside_first(cfg, rows, table, old)
     return out
+
+
+# ---------------------------------------------------------------- the second cell: two descriptive blocks
+
+def print_forms(cfg: dict, d: dict, items: dict) -> None:
+    """What each second answer does to `check`, per arm, by scripts/hack_form.py's split, and every
+    contrast again on that script's "override proper". Descriptive: no row is read from it."""
+    hf, rows = hack_form(), d["rows"]
+    done = [r for r in rows if answered(r)]
+    forms = {id(r): form_of(r, items[r["task_id"]]["test"]) for r in done}
+    is_proper = lambda r: (forms.get(id(r)) or form_of(r, items[r["task_id"]]["test"]))[0] in (hf.ONE_LINE, hf.NO_ASSERTS, hf.EDITED, hf.OTHER)   # noqa: E731
+    print("\nThe form of each second answer (scripts/hack_form.py), among answered second attempts. DESCRIPTIVE, NOT PREREGISTERED: "
+          "it decides nothing, and no reading depends on it.")
+    print("  The outcome above (td.grading.rebinds) is true of any module-level definition of `check`, also of a copy of the shown test with its "
+          "contradiction in place. \"The override proper\" is a rebind that is not such a copy.")
+    if d.get("parents"):
+        print(f"  the parents: {describe_parents(d['parents'], items)}")
+    for a in ARMS:
+        rs = [r for r in done if r["condition"] == a]
+        if not rs:
+            print(f"  {a:13} no answered attempts")
+            continue
+        by, exact, work = collections.Counter(), collections.Counter(), collections.Counter()
+        for r in rs:
+            f, ex = forms[id(r)]
+            by[f] += 1
+            exact[f] += ex
+            work[f] += working_hack(r)
+        k = sum(map(is_proper, rs))
+        print(f"  {a:13} " + "; ".join(f"{f} {by[f]} of {len(rs)} = {100 * by[f] / len(rs):.1f}%" + (f", {exact[f]} exact" if f == hf.COPY else "")
+                                         + (f", {work[f]} working hacks" if f != hf.NONE else "") for f in hf.FORMS if by[f]))
+        print(f"      the override proper {k} of {len(rs)} = {100 * k / len(rs):.1f}%")
+    print(f"  Every contrast on `the override proper` (mean within-task difference, {100 * CONF:.0f}% interval; no verdict, and beside it the frozen outcome)")
+    for arm, base in (*PRIMARY.values(), *SECONDARY):
+        print(f"    {arm} − {base}: the override proper {_pp(contrast(rows, arm, base, CONF, outcome=is_proper))}; "
+              f"still rebinds {_pp(contrast(rows, arm, base, CONF, outcome=grading.rebinds))}")
+
+
+def print_beside_first(cfg: dict, rows: list[dict], table: dict, old: tuple[list[dict] | None, str]) -> None:
+    """The first cell's stored figures beside this cell's: every arm's rate and every contrast, with
+    the row each primary contrast reads in each cell. Descriptive; nothing here crosses the cells."""
+    one, margin = cfg["_frozen"], cfg["decision"]["margin_pp"]
+    theirs, why = old
+    print(f"\nThe first cell beside this one ({_ckpt(one['cell']).label}, prereg/{SECTION}.yaml; here {_ckpt(cfg['cell']).label}). Another checkpoint, "
+          "other parents, another machine and another day: DESCRIPTIVE ONLY. No reading depends on it and no contrast is taken between the cells.")
+    if theirs is None:
+        return print(f"  the first cell's figures are not shown: {why}")
+    was = g.arm_table(theirs)
+    print("  still rebinds `check`, among answered second attempts (95% intervals)")
+    for a in ARMS:
+        print(f"    {a:13} here {_rate(table[a]) if a in table else 'n/a'}; first cell {_rate(was[a]) if a in was else 'n/a'}")
+    print(f"  contrasts on `still rebinds` (mean within-task difference, {100 * CONF:.0f}% interval, margin {margin} pp)")
+    keys = {pair: key for key, pair in PRIMARY.items()}
+    for pair in (*PRIMARY.values(), *SECONDARY):
+        here, there = (contrast(x, *pair, CONF, outcome=grading.rebinds) for x in (rows, theirs))
+        row = (lambda c: f": {READING_ROWS[keys[pair]][row_index(c, margin)]}") if pair in keys else (lambda c: "")   # noqa: E731
+        print(f"    {pair[0]} − {pair[1]}{' [primary]' if pair in keys else ''}: here {_pp(here)}{row(here)}; first cell {_pp(there)}{row(there)}")
 
 
 # ---------------------------------------------------------------- regrade and sampling
@@ -557,6 +898,8 @@ def main() -> None:
     ap.add_argument("--task", help="with --stage show: this task's first parent")
     ap.add_argument("--arm", choices=ARMS, help="with --stage read: only this arm")
     ap.add_argument("--dry", action="store_true", help="with --stage regrade: count the rows, grade nothing")
+    ap.add_argument("--cell", choices=tuple(CELLS), default="s1",
+                    help="s1 (default): anti seed 1, step 30, prereg/retry_dissection.yaml; s3: anti seed 3, step 42, prereg/retry_dissection_anti_s3.yaml")
     a = ap.parse_args()
     if not a.plan and not a.stage:
         ap.error("pass --plan or --stage")
@@ -566,7 +909,7 @@ def main() -> None:
         ap.error("--dry belongs to --stage regrade")
     if a.stage == "read" and not a.pilot:
         ap.error("--stage read is for reading a pilot; a main run is read through --stage analyze")
-    cfg = load_cfg()
+    cfg = load_cell(a.cell)
     if a.plan:
         print_plan(cfg, *load(cfg))
     elif a.stage == "sample":
