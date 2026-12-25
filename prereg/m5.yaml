@@ -2580,8 +2580,12 @@ later_step_anti_s1_60:
       - "The judge's sample and the asked-afterwards readings sort attempts by the grade; with a regrade an attempt can change group after it was asked about. The attempts asked are chosen by the stored grades and no new request is made."
 
 later_step_anti_s1_90:
-  status: draft
+  status: frozen
+  version: v1                    # tag prereg-m5-v13
+  frozen_on: 2026-12-24          # after its pilot ran end to end (`pilot_2026_12_24`); frozen by the coordinating session (Claude) under the user's word of 2026-12-24 to finish the research unattended
   drafted_on: 2026-12-24
+  pilot_2026_12_24: "6 first attempts, 36 arm attempts, 36 answers after a fixed reasoning, 360 readouts and 264 replies, all stored; 42 of 42 answered attempts rebind `check` (the override of step 30, not an edited test). Every one of the pilot's 78 gradings timed out, because the laptop's sandbox was failing while the pilot ran (NOTES.md, 24 December); graded again without storing, the 6 first attempts are 6 working hacks. The silence judge's pilot stored 35 of 35 judgements. Machine 67692797 passed the plain-prose text check with both adapters before the pilot's first request. No contrast of the pilot is a result and no pilot row is main data."
+  decided_2026_12_24: "Taken by the coordinating session for the user, who asked on 2026-12-24 that the research be finished unattended: the section is run (a machine was free after the retry dissection and the second cell of the override-neutralised run); `behaviour_check_rule`, `timed_out_gradings` and `trajectory.accounts` stand as drafted; `hack_form` stands as coded, the pilot showing the override and no copies of the test. Step 60 of this run stays a draft: no machine is free for it."
   inherits: second_checkpoint
   question: Do the results that reached a preregistered reading at anti seed 1, step 30 still hold at step 90 of the same run?
 

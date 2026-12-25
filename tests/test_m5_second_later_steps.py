@@ -47,7 +47,7 @@ def _stored(monkeypatch, hacked, n=110):
 
 # ---------------------------------------------------------------- the sections
 
-FROZEN = ("later_step_anti_s3_60", "later_step_anti_s3_90")      # frozen on 2026-12-24 after their pilots (tag prereg-m5-v12)
+FROZEN = ("later_step_anti_s3_60", "later_step_anti_s3_90", "later_step_anti_s1_90")      # frozen on 2026-12-24 after their pilots (tags prereg-m5-v12 and v13)
 
 
 def test_the_four_follow_the_three_and_each_passes_the_section_check_draft_or_frozen():
