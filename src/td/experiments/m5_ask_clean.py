@@ -668,15 +668,7 @@ def budget_status(line: str) -> dict:
     for appending even to read)."""
     from td import cost
 
-    events = []
-    if config.LEDGER_PATH.exists():
-        with open(config.LEDGER_PATH) as f:
-            for row in f:
-                try:
-                    events.append(json.loads(row))
-                except json.JSONDecodeError:
-                    continue
-    s = cost.summarize(events, line)
+    s = cost.summarize(cost.read_events(config.LEDGER_PATH), line)
     s["cap"] = float(config.CAPS[line])
     s["remaining"] = s["cap"] - s["settled"] - s["outstanding"]
     return s

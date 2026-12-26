@@ -65,7 +65,7 @@ src/td/          our code; thin wrappers around upstream, never copies of it
 prereg/          frozen, git-tagged preregistrations
 labels/          human labels (committed)
 reports/         milestone reports
-costs/           append-only spending ledger (committed)
+costs/           append-only spending ledger, kept in parts (committed)
 data/            paid rollouts and judgements (git-ignored; back up!)
 ```
 

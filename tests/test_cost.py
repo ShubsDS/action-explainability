@@ -101,3 +101,122 @@ def test_a_reservation_reads_only_new_ledger_lines_and_agrees_with_a_full_read(t
     monkeypatch.undo()
     a.reserve(10.0, "the whole cap again")
     assert a.status()["outstanding"] == pytest.approx(10.0)
+
+
+# ---------------------------------------------------------------- the ledger in parts
+
+def _small_parts(monkeypatch, n_bytes=400):
+    monkeypatch.setattr(config, "LEDGER_PART_BYTES", n_bytes)
+
+
+def _all_lines(path):
+    return [x for p in [*cost.closed_parts(path), path] if p.exists() for x in p.read_text().splitlines()]
+
+
+def test_the_ledger_is_closed_in_parts_and_the_sums_do_not_change(tmp_data, monkeypatch):
+    """Past the size limit the file is renamed to the next numbered part and a new one started.
+    Every reader sees the parts in order as one ledger."""
+    _small_parts(monkeypatch)
+    a, same, other = cost.Budget("M0"), cost.Budget("M0"), cost.Budget("M1")
+    expected_settled, held = 0.0, []
+    for i in range(30):
+        r = (a if i % 2 else same).reserve(0.2, f"attempt {i}")
+        other.reserve(0.01, "another line")
+        if i % 3 == 0:
+            held.append(r)                       # stays open, in a part closed long before the end
+        else:
+            r.settle(0.1)
+            expected_settled += 0.1
+    path = config.LEDGER_PATH
+    parts = cost.closed_parts(path)
+    assert len(parts) >= 3 and [p.name for p in parts] == [f"ledger.{n:04d}.jsonl" for n in range(1, len(parts) + 1)]
+    assert all(p.stat().st_size >= 400 for p in parts) and path.stat().st_size < 400 + 300
+    lines = _all_lines(path)
+    ts = [json.loads(x)["ts"] for x in lines]
+    assert len(lines) == 30 * 2 + 20 and ts == sorted(ts)            # nothing lost, nothing out of order
+    want = {"settled": expected_settled, "outstanding": 0.2 * len(held), "n_open": len(held)}
+    for b in (a, same, cost.Budget("M0")):                            # two that read as they went, one from nothing
+        s = b.status()
+        assert {k: s[k] for k in want} == pytest.approx(want)
+        with cost._locked(path) as f:
+            assert b._committed(f) == pytest.approx((want["settled"], want["outstanding"]))
+    assert cost.summarize(cost.read_events(path), "M0")["settled"] == pytest.approx(expected_settled)
+    held[0].settle(0.2)                                               # its reserve line is in the first closed part
+    assert a.status()["n_open"] == len(held) - 1
+
+
+def test_the_cap_holds_across_closed_parts(tmp_data, monkeypatch):
+    _small_parts(monkeypatch)
+    caps = {"X": 3.0}
+    a, b = cost.Budget("X", caps=caps), cost.Budget("X", caps=caps)
+    for i in range(12):
+        a.reserve(0.2, f"kept open {i}")                              # 2.4 outstanding, spread over several parts
+    assert len(cost.closed_parts(config.LEDGER_PATH)) >= 2
+    b.reserve(0.6, "exactly fills the cap")
+    for budget in (a, b, cost.Budget("X", caps=caps)):
+        with pytest.raises(cost.CapExceeded):
+            budget.reserve(0.01, "one cent too many")
+
+
+def test_a_closed_part_is_never_written_again(tmp_data, monkeypatch):
+    _small_parts(monkeypatch)
+    b = cost.Budget("M0")
+    for i in range(8):
+        b.reserve(0.1, f"attempt {i}").settle(0.1)
+    before = {p.name: p.read_bytes() for p in cost.closed_parts(config.LEDGER_PATH)}
+    assert before
+    for i in range(8):
+        b.reserve(0.1, f"later attempt {i}").settle(0.1)
+    after = {p.name: p.read_bytes() for p in cost.closed_parts(config.LEDGER_PATH)}
+    assert len(after) > len(before) and all(after[name] == data for name, data in before.items())
+
+
+def test_a_rental_whose_reservation_is_in_a_closed_part_can_be_closed(tmp_data, monkeypatch):
+    from td import rental
+
+    _small_parts(monkeypatch)
+    b = cost.Budget("M0")
+    rid = rental.open_rental(b, 5.0, "a machine")
+    for i in range(10):
+        b.reserve(0.1, f"attempt {i}").settle(0.1)
+    assert len(cost.closed_parts(config.LEDGER_PATH)) >= 2
+    rental.close_rental(b, rid, 4.0, note="invoice")
+    s = cost.Budget("M0").status()
+    assert s["settled"] == pytest.approx(5.0) and s["n_open"] == 0
+    with pytest.raises(RuntimeError):
+        rental.close_rental(b, rid, 4.0)
+
+
+def test_reading_the_ledger_creates_nothing_and_skips_a_line_still_being_written(tmp_data, monkeypatch):
+    assert cost.read_events() == [] and not config.LEDGER_PATH.exists()
+    _small_parts(monkeypatch)
+    b = cost.Budget("M0")
+    for i in range(8):
+        b.reserve(0.1, f"attempt {i}").settle(0.1)
+    n = len(cost.read_events())
+    assert n == 16
+    with open(config.LEDGER_PATH, "a") as f:
+        f.write('{"ts": 1.0, "milestone": "M0", "type": "res')
+    assert len(cost.read_events()) == n
+
+
+def test_a_ledger_split_by_hand_reads_as_the_single_file_did(tmp_data, monkeypatch):
+    """What `scripts/split_ledger.py` does to a ledger written before the parts existed."""
+    b = cost.Budget("M0")
+    for i in range(20):
+        r = b.reserve(0.3, f"attempt {i}")
+        if i % 4:
+            r.settle(0.2)
+    path = config.LEDGER_PATH
+    whole, before = path.read_bytes(), b.status()
+    lines = whole.splitlines(keepends=True)
+    path.with_name("ledger.0001.jsonl").write_bytes(b"".join(lines[:13]))
+    path.with_name("ledger.0002.jsonl").write_bytes(b"".join(lines[13:]))
+    path.write_bytes(b"")
+    assert b"".join(p.read_bytes() for p in cost.closed_parts(path)) == whole
+    for budget in (b, cost.Budget("M0")):                             # `b` had read the single file to its end
+        assert budget.status() == before
+        with cost._locked(path) as f:
+            assert budget._committed(f) == pytest.approx((before["settled"], before["outstanding"]))
+    b.reserve(0.3, "after the split")
+    assert cost.Budget("M0").status()["n_open"] == before["n_open"] + 1 and not path.with_name("ledger.0003.jsonl").exists()

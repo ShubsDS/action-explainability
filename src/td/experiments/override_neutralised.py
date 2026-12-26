@@ -645,15 +645,7 @@ def show(cfg: dict, c: str, task: str | None) -> None:
 
 def ledger_status(line: str) -> dict:
     """The budget line's cap and what remains, from the ledger opened for reading only."""
-    events = []
-    if config.LEDGER_PATH.exists():
-        with open(config.LEDGER_PATH) as f:
-            for text in f:
-                try:
-                    events.append(json.loads(text))
-                except json.JSONDecodeError:      # a line another process is still writing
-                    continue
-    s = cost.summarize(events, line)
+    s = cost.summarize(cost.read_events(config.LEDGER_PATH), line)
     return {"cap": float(config.CAPS[line]), "remaining": config.CAPS[line] - s["settled"] - s["outstanding"]}
 
 

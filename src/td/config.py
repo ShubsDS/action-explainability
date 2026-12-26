@@ -38,6 +38,10 @@ ROLLOUTS_DIR = DATA_DIR / "rollouts"
 JUDGEMENTS_DIR = DATA_DIR / "judgements"
 COSTS_DIR = ROOT / "costs"
 LEDGER_PATH = COSTS_DIR / "ledger.jsonl"
+# The ledger is kept in parts (td.cost): the file above is appended to until it reaches this size,
+# then closed as ledger.0001.jsonl, ledger.0002.jsonl, ... GitHub warns at 50 MB a file and
+# refuses 100 MB.
+LEDGER_PART_BYTES = 20 * 1024 * 1024
 PREREG_DIR = ROOT / "prereg"
 LABELS_DIR = ROOT / "labels"
 REPORTS_DIR = ROOT / "reports"

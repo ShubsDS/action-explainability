@@ -12,17 +12,25 @@ Every paid job goes through a `Budget` for its milestone:
 worst case would pass the milestone's cap. A reservation that is never settled (crash) stays
 counted against the cap, which errs on the safe side; `release_stale` clears it after a manual check.
 
-The ledger (`costs/ledger.jsonl`) is append-only and committed. Events:
+The ledger is append-only and committed. Events:
   reserve   {rid, milestone, usd, what}
   settle    {rid, milestone, usd (actual), usage}
   release   {rid, milestone, reason}         (reservation cancelled, nothing spent)
   reconcile {milestone, provider, billed_usd, ledger_usd, note}
+
+It is kept in parts so that no file comes near GitHub's 100 MB limit (on 2026-12-26 the single
+file was 92.65 MB). `costs/ledger.jsonl` is the part being appended to. When it reaches
+`config.LEDGER_PART_BYTES` it is renamed to the next closed part, `costs/ledger.0001.jsonl`,
+`costs/ledger.0002.jsonl`, ..., and a new `costs/ledger.jsonl` is started. A closed part is never
+written again. The ledger is the closed parts in order, then `costs/ledger.jsonl`; `read_events`
+reads it that way without locking or creating anything.
 """
 from __future__ import annotations
 
 import contextlib
 import fcntl
 import json
+import os
 import threading
 import time
 import uuid
@@ -73,21 +81,96 @@ def judge_worst_case(model: str, n_in: int, max_out: int = 8000, attempts: int =
 _THREAD_LOCK = threading.Lock()
 
 
+def closed_parts(path: Path) -> list[Path]:
+    """The closed parts of the ledger at `path`, oldest first: `ledger.0001.jsonl`, ... beside
+    `ledger.jsonl`."""
+    return sorted(path.parent.glob(f"{path.stem}.[0-9][0-9][0-9][0-9]{path.suffix}"))
+
+
+def _next_part(path: Path) -> Path:
+    parts = closed_parts(path)
+    n = int(parts[-1].name[len(path.stem) + 1:len(path.stem) + 5]) + 1 if parts else 1
+    if n > 9999:
+        raise RuntimeError(f"the ledger at {path} has run out of part numbers")
+    return path.with_name(f"{path.stem}.{n:04d}{path.suffix}")
+
+
 @contextlib.contextmanager
 def _locked(path: Path):
-    """Process-safe (flock) and thread-safe exclusive access to the ledger."""
+    """Process-safe (flock) and thread-safe exclusive access to the ledger. Yields the part being
+    appended to, opened for reading and appending.
+
+    The part is closed and a new one started here, by whoever holds the lock, once it has reached
+    `config.LEDGER_PART_BYTES`. A process that was waiting for the lock on the part just closed
+    finds that the path no longer names the file it opened, and opens the new one instead: nothing
+    is ever appended to a closed part."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _THREAD_LOCK, open(path, "a+") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+    with _THREAD_LOCK:
+        while True:
+            f = open(path, "a+")
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                st = os.fstat(f.fileno())
+                try:
+                    current = os.stat(path).st_ino == st.st_ino
+                except FileNotFoundError:
+                    current = False
+                if current and st.st_size >= config.LEDGER_PART_BYTES:
+                    os.rename(path, _next_part(path))
+                    current = False
+                if current:
+                    break
+            except BaseException:
+                fcntl.flock(f, fcntl.LOCK_UN)
+                f.close()
+                raise
+            fcntl.flock(f, fcntl.LOCK_UN)
+            f.close()
         try:
             yield f
         finally:
             fcntl.flock(f, fcntl.LOCK_UN)
+            f.close()
+
+
+def _lines(path: Path) -> list[dict]:
+    with open(path) as g:
+        return [json.loads(line) for line in g if line.strip()]
 
 
 def _read(f) -> list[dict]:
+    """Every event of the ledger whose appended-to part is the open, locked file `f`."""
+    events: list[dict] = []
+    for part in closed_parts(Path(f.name)):
+        events.extend(_lines(part))
     f.seek(0)
-    return [json.loads(line) for line in f if line.strip()]
+    events.extend(json.loads(line) for line in f if line.strip())
+    return events
+
+
+def read_events(path: Path | None = None) -> list[dict]:
+    """Every event of the ledger, for reading only: takes no lock and creates no file (a `Budget`
+    opens the ledger for appending even to read). A last line that another process is still
+    writing is left out. If a part is closed while this reads, it reads again."""
+    path = path or config.LEDGER_PATH
+    while True:
+        parts = closed_parts(path)
+        events: list[dict] = []
+        for part in parts:
+            events.extend(_lines(part))
+        try:
+            with open(path) as g:
+                for line in g:
+                    if not line.strip():
+                        continue
+                    try:
+                        events.append(json.loads(line))
+                    except json.JSONDecodeError:      # a line another process is still writing
+                        continue
+        except FileNotFoundError:
+            pass
+        if closed_parts(path) == parts:
+            return events
 
 
 def _append(f, event: dict) -> None:
@@ -164,19 +247,41 @@ class Budget:
     def _committed(self, f) -> tuple[float, float]:
         """(settled, outstanding) for this milestone over the WHOLE ledger, as `summarize` gives
         them, reading only the lines appended since this Budget last looked. The ledger is
-        append-only, so what was read before still stands; if the file is shorter than what was
-        read (it was replaced), everything is read again. Call with the ledger locked.
+        append-only, so what was read before still stands. Parts closed since the last look are
+        read to their end: the first of them is the file this Budget was part-way through. If the
+        ledger does not continue what was read (fewer closed parts, or a file shorter than what
+        was read of it), everything is read again. Call with the ledger locked.
 
         A run that hands thousands of requests to the machine's queue reserves each one first;
         reading the whole ledger for every reservation (117,000 lines on 2026-12-19) took minutes
         of rented time before the first request left."""
-        f.seek(0, 2)
-        if self._seen is None or f.tell() < self._seen["pos"]:
-            self._seen = {"pos": 0, "reserved": {}, "settled": 0.0}
+        parts = closed_parts(Path(f.name))
         st = self._seen
+        f.seek(0, 2)
+        size = f.tell()
+        if st is not None:
+            if len(parts) < st["parts"]:
+                st = None
+            elif len(parts) == st["parts"]:
+                if size < st["pos"]:
+                    st = None
+            elif parts[st["parts"]].stat().st_size < st["pos"]:
+                st = None
+        if st is None:
+            st = self._seen = {"parts": 0, "pos": 0, "reserved": {}, "settled": 0.0}
+        for part in parts[st["parts"]:]:
+            with open(part) as g:
+                g.seek(st["pos"])
+                self._take(g.read())
+            st["parts"] += 1
+            st["pos"] = 0
         f.seek(st["pos"])
-        data = f.read()
+        self._take(f.read())
         st["pos"] = f.tell()
+        return st["settled"], sum(st["reserved"].values())
+
+    def _take(self, data: str) -> None:
+        st = self._seen
         for line in data.splitlines():
             if not line.strip():
                 continue
@@ -190,7 +295,6 @@ class Budget:
                 st["settled"] += e["usd"]
             elif e["type"] == "release":
                 st["reserved"].pop(e["rid"], None)
-        return st["settled"], sum(st["reserved"].values())
 
     def _event(self, e: dict) -> None:
         with _locked(self.ledger) as f:
