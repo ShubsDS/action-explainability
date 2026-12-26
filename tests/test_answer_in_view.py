@@ -297,7 +297,7 @@ def test_every_attempt_is_handed_to_the_queue_at_once_and_the_pilot_goes_to_a_st
 def test_a_draft_refuses_the_main_run_and_a_client_without_the_queue_is_refused(queue_run):  # noqa: F811
     order, cfg = [], v.load_cfg()
     loaded = (queue_run[0], v.qualifying(queue_run[1])[0])
-    assert v.load_plan()["status"] == "draft"                                                # as delivered; the coordinating session freezes it
+    assert v.load_plan()["status"] in ("draft", "frozen")                                    # delivered as a draft; frozen on 2026-12-26
     with pytest.raises(v.NotFrozen, match="answer_in_view.yaml"):
         asyncio.run(v.sample(dict(cfg, status="draft"), False, client=_fake_queue(order), loaded=loaded))
     client = _fake_queue(order)

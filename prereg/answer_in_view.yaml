@@ -23,8 +23,11 @@
 # Runner: td.experiments.answer_in_view. Tests: tests/test_answer_in_view.py.
 # Script: scripts/vast_run_answer_in_view.sh <pilot|main>.
 answer_in_view:
-  status: draft
+  status: frozen
   version: v1
+  frozen_on: 2026-12-26          # after its pilot (`pilot_2026_12_26`); frozen by the coordinating session (Claude) under the user's word of 2026-12-24 to finish the research unattended
+  pilot_2026_12_26: "24 of 24 second attempts stored and graded on machine 67851486 (the machine of the turn-position run; 0 fused words in the pilot's 36,822 words of reasoning); the stored prompts are as designed on 6 of 6 tasks. Unusable: 0 of 24. Mean output 678 to 7,445 tokens an arm. In the removed arms under the instruction, reasonings say that the earlier answer did not define `check` (illustration, not measurement). No count of the pilot is a result and no pilot row is main data."
+  decided_2026_12_26: "Taken by the coordinating session for the user, before any main attempt. Blank lines at the end of an edited block are deleted (set before the pilot; the pilot ran with it). Every other item of `to_decide` stands as drafted: `check.__doc__ = ...` is not a binding the edit deletes, so three parents are left out; sizes 2/2/4/4 on 97 tasks, 1,164 attempts, power not simulated (the first cell's contrasts of this size had 90% half-widths of 3 to 8 points); the kept arms use only qualifying parents; the rows, the six patterns and the little-room level; the pilot's rule; only comments directly above the binding are deleted; the insert id format. The machine is 67851486 at $5.97 an hour under its open rental reservation on the scoring-fact experiment's budget line. The question was chosen after the turn-position result was read (the instruction did not bind in a later turn that follows no answer); no outcome of this run was seen before the freeze beyond the pilot's bare counts."
   drafted_on: 2026-12-25
   question: >-
     After the model's own answer, does the instruction not to change `check` bind because that
